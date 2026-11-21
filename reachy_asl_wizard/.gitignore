@@ -1,0 +1,8 @@
+.venv/
+.venv312/
+.venv_asl/
+.cache/
+.models/
+__pycache__/
+*.pyc
+recognition.log
