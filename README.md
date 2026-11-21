@@ -49,8 +49,8 @@ Keep the operator screen away from participants—it shows the answer.
 2. **Start:** choose **HEATS** and press **Start round**. Check Reachy's speaker and head/antenna response.
 3. **Confirm/correct:** show H, E, A, T, S one at a time. Use **Accept & next letter** for a correct proposal, or enter the actual signed letter and press **Save letter & next**. Proposals are not recorded until confirmed.
 4. **Next:** lower the hand briefly between letters. Reading resumes automatically. Use **Undo last letter** to correct a saved entry; **Pause/Resume reading** controls intervention.
-5. **Cast:** after all five letters are recorded, give the wand cue and press **Cast spell**. Confirm HEATS produces success/review.
-6. **Recovery test:** start another HEATS round, record HEATT, and cast. Confirm a retry is offered. Check **New round** resets the sequence and timer.
+5. **Cast:** after all five letters are recorded, give the wand cue and press **Cast spell**. Correct words produce success/review. A first incorrect attempt gets a spoken count of differing letter positions (without revealing which letters) and one whole-word retry; a second error moves to review. Counts use operator-confirmed letters.
+6. **Recovery test:** start another HEATS round, record HEATT, and cast. Confirm Reachy says one letter needs another try and offers a retry. Check **New round** resets the sequence and timer.
 
 Record wrong proposals, approximate recognition delays, and manual corrections. Check all ten activity letters before a participant session. Record what was actually signed, even when it differs from the target word.
 
@@ -62,7 +62,7 @@ Record wrong proposals, approximate recognition delays, and manual corrections. 
 | Preview missing/frozen | Check `recognition.log` and robot media access; use **Reconnect camera** when offered |
 | Wrong/no prediction | Enter the actual letter manually; do not accept an incorrect proposal |
 | Robot audio fails | Check daemon media; restart with `--audio-output laptop` only if intentionally using laptop sound |
-| Need a hardware-free rehearsal | Run `.venv312/bin/python app.py --robot manual --camera webcam`; this uses the Mac camera and is not a robot-camera test |
+| Need a hardware-free rehearsal | Run `.venv312/bin/python app.py --robot manual --camera webcam`; this uses the Mac camera and Mac speakers, with no robot movement; it is not a physical-robot test |
 | Port already busy | Stop the previous app with Ctrl+C, or add `--port 8766` and open that port |
 
 **Current model:** [SigLIP alphabet image classifier](https://huggingface.co/prithivMLmods/Alphabet-Sign-Language-Detection), with hand cropping and operator confirmation. Edit activity settings in [`config.json`](reachy_asl_wizard/config.json). Physical robot camera/audio and participant recognition accuracy still require on-site verification. [Official Reachy troubleshooting](https://github.com/pollen-robotics/reachy_mini/blob/main/docs/source/troubleshooting.md).

@@ -14,6 +14,7 @@ class Game:
         self.word = self.config.get("default_word", self.config.get("example_word", next(iter(self.config["word_bank"]))))
         self.letters = []
         self.retry_used = False
+        self.error_count = 0
         self.started = None
         self.message = "Choose a spell word and press Start. Letter pairs: EL, MS, RH, OA, IT."
         self.effect = "idle"
@@ -38,6 +39,7 @@ class Game:
         self.letters = []
         self.started = self.clock()
         self.retry_used = False
+        self.error_count = 0
         self.state = "show_letters"
         self.message = self.config["word_bank"][word]["intro"]
         self.effect = "intro"
@@ -94,7 +96,12 @@ class Game:
             self.effect = "uncertain"
         elif not self.retry_used:
             self.state = "retry"
-            self.message = self.config["word_bank"][self.word]["hint"]
+            self.error_count = sum(actual != expected for actual, expected in zip(self.letters, self.word)) + abs(len(self.letters)-len(self.word))
+            if self.error_count:
+                count = 'One letter needs' if self.error_count == 1 else f'{self.error_count} letters need'
+                self.message = f"{count} another try. Let's try the whole spell once more."
+            else:
+                self.message = self.config["word_bank"][self.word]["hint"]
             self.effect = "hint"
         else:
             self.state = "review"
@@ -106,6 +113,7 @@ class Game:
         if self.state != "retry":
             raise ValueError("Retry is available only after the first confident error")
         self.retry_used = True
+        self.error_count = 0
         self.letters = []
         self.state = "show_letters"
         self.message = "Show the complete spell once more. Take turns, one held handshape at a time."

@@ -66,6 +66,11 @@ class Robot:
                     self.dialogue[f"{cue}:{word}"] = lines[cue]
                 self.dialogue[f"timeout:{word}"] = f"The spell was {word}. Let's review the letters together."
                 self.dialogue[f"finish:{word}"] = f"The spell was {word}. Let's review the letters together."
+        if config:
+            numbers = {1:'One',2:'Two',3:'Three',4:'Four',5:'Five',6:'Six',7:'Seven',8:'Eight'}
+            for count in range(1, max(map(len, config['word_bank'])) + 1):
+                phrase = 'One letter needs' if count == 1 else f"{numbers.get(count, str(count))} letters need"
+                self.dialogue[f'hint_count:{count}'] = f"{phrase} another try. Let's try the whole spell again."
         self.dialogue.update({
             "uncertain": "I missed that one. Could you show it to me again? This doesn't count as a try.",
             "uncertain_letter": "Oops, I missed that handshape. Could you show me the same letter again?",
@@ -84,6 +89,9 @@ class Robot:
 
             self.mini = ReachyMini(media_backend="no_media" if no_media else "default", port=daemon_port, host=host, connection_mode=connection_mode)
             self.mini.__enter__()
+            self.thread = threading.Thread(target=self._worker, daemon=True)
+            self.thread.start()
+        elif audio_output == 'laptop':
             self.thread = threading.Thread(target=self._worker, daemon=True)
             self.thread.start()
 
@@ -163,12 +171,12 @@ class Robot:
             kokoro.voices.close()
         manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
 
-    def perform(self, name, word=None):
-        if self.enabled and name not in ("none", "idle"):
-            self.events.put((name, word))
+    def perform(self, name, word=None, error_count=0):
+        if (self.enabled or self.audio_output == "laptop") and name not in ("none", "idle"):
+            self.events.put((name, word, error_count))
 
     def _worker(self):
-        if self.transport == "sdk":
+        if self.enabled and self.transport == "sdk":
             from reachy_mini.utils import create_head_pose
 
         def play(path):
@@ -189,12 +197,14 @@ class Robot:
                 with urlopen(request, timeout=10): pass
                 with wave.open(str(path)) as audio:
                     time.sleep(audio.getnframes()/audio.getframerate())
-            elif self.no_media or self.transport == "rest":
+            elif self.audio_output == "laptop" or self.no_media or self.transport == "rest":
                 if shutil.which("afplay"):
                     try:
                         subprocess.run(["afplay", str(path)], check=True, capture_output=True)
                     except (OSError, subprocess.CalledProcessError):
                         self.error = "Laptop sound could not play; robot movement can continue."
+                else:
+                    self.error = "Laptop audio player is unavailable. Run this rehearsal on the prepared Mac."
             else:
                 self.mini.media.play_sound(str(path))
 
@@ -209,16 +219,18 @@ class Robot:
             "finish": [(0, -6, [-0.2, -0.2]), (0, 0, [0, 0])],
         }
         while True:
-            name, word = self.events.get()
+            name, word, error_count = self.events.get()
             try:
                 special_sound = self.sound_dir / f"{name}_{word}.wav"
                 sound = special_sound if name == "success" and special_sound.exists() else self.sound_dir / f"{name}.wav"
                 play(sound)
                 voice_cue = f"{name}:{word}" if name in ("intro", "success", "hint", "timeout", "finish") else name
+                if name == 'hint' and error_count:
+                    voice_cue = f'hint_count:{error_count}'
                 voice = self.sound_dir / f"voice_{voice_cue.replace(':', '_')}.wav"
                 play(voice)
-                steps = gestures.get(name, [])
-                if name == "success" and word == "MOON":
+                steps = gestures.get(name, []) if self.enabled else []
+                if self.enabled and name == "success" and word == "MOON":
                     steps = [(0, 12, [0.4, 0.4]), (0, -4, [-0.4, -0.4]), (0, 0, [0, 0])]
                 for yaw, pitch, antennas in steps:
                     if self.transport == "rest":

@@ -23,6 +23,7 @@ def page(game, robot, source, notice="", adapter=None, feedback="", busy=False, 
         f'<option value="{html.escape(w)}" {"selected" if w == game.word else ""}>{html.escape(w)}</option>'
         for w in game.config["word_bank"]
     )
+    audio_label = "Reachy speaker" if getattr(robot, "audio_output", "laptop") == "robot" else "Mac speakers"
     positioning_target = "robot" if source == "reachy" else "selected camera"
     letter_pairs = " · ".join(game.config.get("letter_pairs", []))
     captured = "".join("● " for _ in game.letters) + "○ " * (len(game.word) - len(game.letters))
@@ -61,7 +62,7 @@ def page(game, robot, source, notice="", adapter=None, feedback="", busy=False, 
     camera_status = html.escape(adapter.status if adapter else "Manual entry: camera recognition is off.")
     return f'''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reachy Wizard — facilitator</title>
 <style>body{{font:18px system-ui;max-width:850px;margin:2rem auto;padding:0 1rem;background:#19132c;color:#fff}}h1{{color:#e5c3ff}}.card{{background:#302348;border-radius:16px;padding:1.3rem;margin:1rem 0}}.controls{{display:flex;flex-wrap:wrap;gap:.55rem}}form{{display:inline-flex;gap:.3rem}}button,select,input{{font:inherit;padding:.5rem;border-radius:8px}}button{{background:#d6b0ff;border:0;cursor:pointer}}button:disabled{{opacity:.4;cursor:default}}.alert{{color:#ffd18c}}small{{color:#c6b8d5}}</style>
-<aside class="card" id="positioning"><h2>Participant positioning</h2><p><strong>{html.escape(getattr(robot, 'deployment_label', 'Rehearsal mode'))}</strong> · Camera: {html.escape(source)}</p>
+<aside class="card" id="positioning"><h2>Participant positioning</h2><p><strong>{html.escape(getattr(robot, 'deployment_label', 'Rehearsal mode'))}</strong> · Camera: {html.escape(source)} · Audio: {audio_label}</p>
 <div style="position:relative;max-width:640px"><img id="live-camera" alt="Connecting to camera" style="width:100%;display:block;border-radius:12px"><div style="position:absolute;inset:12% 20%;border:2px dashed #d6b0ff;pointer-events:none"></div></div><p id="preview-state" role="status">Connecting to live view…</p><p>Ask the participant to face the {positioning_target} and keep their signing hand fully visible. Keep one signing hand in view.</p></aside>
 <main><h1>Reachy Mini: Cursed Wizard</h1><p><strong>Facilitator screen only.</strong> Keep the answer and observed letters away from students.</p>
 <div class="card"><p>State: <strong>{html.escape(game.state.replace("_", " "))}</strong> · Time left: <strong>{game.remaining()//60}:{game.remaining()%60:02}</strong> · Retry used: {"yes" if game.retry_used else "no"}</p><p>Letter pairs: <strong>{html.escape(letter_pairs)}</strong></p><p>Spell: <strong>{html.escape(game.word)}</strong> · Progress: {captured} · Observed: {observed}</p><p>{html.escape(game.message)}</p><p class="alert">{warning}</p></div>
@@ -126,6 +127,8 @@ def main():
             print(json.dumps(status, indent=2)); return
         if args.no_media: parser.error('Physical deployment needs camera media; remove --no-media.')
         if args.camera != 'reachy': parser.error('Physical deployment requires --camera reachy; use a rehearsal mode for webcam tests.')
+    if args.robot == 'manual' and args.audio_output != 'laptop':
+        parser.error('Manual rehearsal uses laptop audio; choose physical mode for the robot speaker.')
     config = json.loads((BASE / "config.json").read_text())
     try:
         robot = Robot(enabled=args.robot != "manual", config=config, daemon_port=args.daemon_port, no_media=args.no_media, transport="rest" if args.robot in ("control", "physical") else "sdk", host=args.robot_host, connection_mode=args.connection_mode, audio_output=args.audio_output)
@@ -218,7 +221,7 @@ def main():
                 self.send_header('Content-Length', str(len(data)))
                 self.end_headers(); self.wfile.write(data); return
             with lock:
-                if game.tick(): robot.perform(game.effect, game.word)
+                if game.tick(): robot.perform(game.effect, game.word, game.error_count)
                 body = page(game, robot, args.camera if adapter else "manual", camera_error, adapter, feedback, busy, automatic, release, pending).encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -233,7 +236,7 @@ def main():
             notice = ""
             with lock:
                 try:
-                    if game.tick(): robot.perform(game.effect, game.word)
+                    if game.tick(): robot.perform(game.effect, game.word, game.error_count)
                     if action != "capture": revision += 1
                     if action == "start": game.start(fields.get("word", [""])[0])
                     elif action == 'accept_letter':
@@ -279,7 +282,7 @@ def main():
                         if pending: raise ValueError('Accept or correct the pending letter before submitting')
                         if len(game.letters) != len(game.word): raise ValueError('Confirm all letters before casting')
                         game.submit()
-                        robot.perform(game.effect, game.word)
+                        robot.perform(game.effect, game.word, game.error_count)
                         game.result('auto')
                     elif action in ("auto", "correct", "incorrect", "uncertain"): game.result(action)
                     elif action == "retry": game.retry()
@@ -301,7 +304,7 @@ def main():
                     elif action in ('start', 'reset', 'retry'): feedback = 'Automatic reading starts when the camera is ready. Show your right-hand sign to the camera.'
                     elif action in ('correct', 'incorrect', 'uncertain'): feedback = f'Operator overrode the whole-word result: {action}.'
                     if action in ('start', 'letter', 'accept_letter', 'replace', 'undo', 'uncertain_letter', 'submit', 'auto', 'correct', 'incorrect', 'uncertain', 'retry', 'reset'):
-                        robot.perform(game.effect, game.word)
+                        robot.perform(game.effect, game.word, game.error_count)
                 except Exception as exc:
                     notice = str(exc)
                 body = page(game, robot, args.camera if adapter else "manual", notice or camera_error, adapter, feedback, busy, automatic, release, pending).encode()
