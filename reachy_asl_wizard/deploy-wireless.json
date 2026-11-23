@@ -1,7 +1,7 @@
 {
   "robot": "physical",
   "camera": "reachy",
-  "robot_host": "REPLACE_WITH_REACHY_IP_OR_HOSTNAME",
+  "robot_host": "192.168.8.199",
   "connection_mode": "network",
   "daemon_port": 8000,
   "audio_output": "robot"

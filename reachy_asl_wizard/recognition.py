@@ -187,6 +187,15 @@ class IsolatedCamera:
         # Remove it so TensorFlow loads its own compatible dependencies.
         env.pop('PYTHONPATH', None)
         env.pop('PYTHONHOME', None)
+        # gstreamer_libs (loaded by this robot venv) injects these variables and
+        # prepends to inherited values, producing "a:a" paths in the Reachy
+        # frame worker: gi stops importing and the plugin scanner breaks
+        # (segfault loading libgstpython). Let the worker rebuild them cleanly.
+        for key in ('GIO_EXTRA_MODULES', 'GI_TYPELIB_PATH', 'GST_PLUGIN_PATH_1_0',
+                    'GST_PLUGIN_SCANNER_1_0', 'GST_PLUGIN_SYSTEM_PATH_1_0',
+                    'GST_PYTHONPATH_1_0', 'GST_REGISTRY_1_0', 'PYGI_DLL_DIRS',
+                    'XDG_CONFIG_DIRS', 'XDG_DATA_DIRS'):
+            env.pop(key, None)
         cache = base / '.cache'
         cache.mkdir(exist_ok=True)
         env['MPLCONFIGDIR'] = str(cache / 'matplotlib')

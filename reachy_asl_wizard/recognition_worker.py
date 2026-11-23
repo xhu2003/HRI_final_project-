@@ -58,8 +58,13 @@ def main():
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=sys.stderr, text=True)
                     def get_frame(self):
                         self.child.stdin.write('frame\n'); self.child.stdin.flush()
-                        line = self.child.stdout.readline()
-                        if not line: raise RuntimeError('Reachy camera connection closed')
+                        # Native GStreamer code can write to stdout directly,
+                        # bypassing redirect_stdout; skip lines that are not JSON.
+                        while True:
+                            line = self.child.stdout.readline()
+                            if not line: raise RuntimeError('Reachy camera connection closed')
+                            if line.lstrip().startswith('{'): break
+                            print(f'[frame worker stdout] {line.rstrip()}', file=sys.stderr)
                         result = json.loads(line)
                         if 'error' in result: raise RuntimeError(result['error'])
                         return cv2.imdecode(np.frombuffer(base64.b64decode(result['frame']), np.uint8), cv2.IMREAD_COLOR)
