@@ -11,6 +11,7 @@ def main():
     parser.add_argument('--camera-index', type=int, default=0)
     parser.add_argument('--daemon-port', type=int, default=8000)
     parser.add_argument('--threshold', type=float, default=0.75)
+    parser.add_argument('--recognizer', choices=['local', 'openai'], default='local')
     parser.add_argument('--host', default='127.0.0.1')
     parser.add_argument('--connection-mode', choices=['localhost_only','network'], default='localhost_only')
     args = parser.parse_args()
@@ -43,7 +44,10 @@ def main():
             import google.protobuf
             print("protobuf", google.protobuf.__version__, google.protobuf.__file__, file=sys.stderr)
             from recognition import SignspellAdapter
-            from image_recognizer import ImageRecognizer
+            if args.recognizer == 'openai':
+                from vlm_recognizer import VLMRecognizer as ImageRecognizer
+            else:
+                from image_recognizer import ImageRecognizer
             if args.source == 'reachy':
                 import base64
                 from pathlib import Path
@@ -58,13 +62,8 @@ def main():
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=sys.stderr, text=True)
                     def get_frame(self):
                         self.child.stdin.write('frame\n'); self.child.stdin.flush()
-                        # Native GStreamer code can write to stdout directly,
-                        # bypassing redirect_stdout; skip lines that are not JSON.
-                        while True:
-                            line = self.child.stdout.readline()
-                            if not line: raise RuntimeError('Reachy camera connection closed')
-                            if line.lstrip().startswith('{'): break
-                            print(f'[frame worker stdout] {line.rstrip()}', file=sys.stderr)
+                        line = self.child.stdout.readline()
+                        if not line: raise RuntimeError('Reachy camera connection closed')
                         result = json.loads(line)
                         if 'error' in result: raise RuntimeError(result['error'])
                         return cv2.imdecode(np.frombuffer(base64.b64decode(result['frame']), np.uint8), cv2.IMREAD_COLOR)
@@ -107,7 +106,8 @@ def main():
                     continue
                 with contextlib.redirect_stdout(sys.stderr):
                     letter, confidence = camera.capture_letter(request.get('hold_seconds', 2))
-                reply({'letter': letter, 'confidence': confidence})
+                reply({'letter': letter, 'confidence': confidence,
+                       'latency_ms': getattr(camera.recognizer, 'inference_ms', None)})
             except Exception as exc:
                 reply({'error': str(exc)})
     except Exception as exc:

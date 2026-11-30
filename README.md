@@ -1,14 +1,14 @@
 # HRI_final_project
 
-Reachy Mini ASL activity: participants learn the signs, then show them directly to the robot. The operator accepts each detected letter or enters a correction. No card-arrangement step is required.
+Reachy’s spell room: students draw a word from a digital magic box, then fingerspell it to Reachy. The student and operator screens share one round. Stable detections are recorded automatically; operator correction remains available.
 
-**Letter pairs:** EL · MS · RH · OA · IT
+**Letters:** EL · MS · RH · OA · IT
 
 **Words:** HATERS, HEATS, MOTHER, HAMLET, MASTER, ALERTS, EARTHS, MORTAL, TRIALS, HOTELS.
 
-## 1. Setup once
+## Setup
 
-Get the repository files, including `sounds/`, then run from the repository root:
+From the repository root (Python 3.12; prepared Mac setup):
 
 ```sh
 cd reachy_asl_wizard
@@ -19,50 +19,56 @@ python3.12 -m venv .venv_asl
 .venv312/bin/python prepare_models.py
 ```
 
-Keep both environments separate because robot/media and recognition dependencies differ. Model downloads need internet; inference runs locally. Wait for **Model assets ready**. Keep all application files together.
+Keep the environments separate. Include the repository’s `sounds/` and `web/` folders. Model downloads require internet.
 
-## 2. Connect the physical Wireless Reachy
+## Choose recognition
 
-Power on Reachy, start its normal daemon in Reachy Mini Control, and connect the Mac and robot to the same Wi-Fi. Use the physical robot, not Simulation.
+**OpenAI trial:** use an OpenAI API account with billing/model access, then enter the key locally (hidden input):
 
-Edit [`deploy-wireless.json`](reachy_asl_wizard/deploy-wireless.json): replace `REPLACE_WITH_REACHY_IP_OR_HOSTNAME` with the robot's actual address. Keep the other settings unchanged.
+```sh
+.venv312/bin/python configure_openai.py
+```
 
-From the application folder:
+This saves `.openai-key`, excluded from Git. Never share that file or paste keys into chat. Alternatively set `OPENAI_API_KEY` in the launch environment. The trial uses `gpt-5.4-mini-2026-03-17`; `--openai-model MODEL_ID` overrides it. No additional API library is required. Two steady, unmirrored hand crops are sent to OpenAI per reading; target words and expected letters are excluded. `store:false` is requested; this is not a guarantee of zero provider retention. Images are not saved by this application.
+
+**Offline:** `--recognizer local` uses the existing SigLIP ASL classifier. Model availability, fine finger positions, hand orientation, and camera quality affect results. Neither route has established accuracy with your participants. OpenAI errors pause reading rather than silently switching models; an unclear result adds no letter and retries after a short pause. VLM confidence percentages are not invented.
+
+## Launch and test
+
+For a hardware-free rehearsal (Mac camera and speakers, no robot movement):
+
+```sh
+.venv312/bin/python app.py --robot manual --camera webcam --recognizer openai
+```
+
+For the **physical Wireless Reachy**, connect the Mac and robot to the same Wi-Fi and start the physical daemon. Set `robot_host` in `deploy-wireless.json` to the actual robot address, then:
 
 ```sh
 .venv312/bin/python app.py --settings deploy-wireless.json --check
+.venv312/bin/python app.py --settings deploy-wireless.json --recognizer openai
 ```
 
-The check must report a running daemon with both simulation flags false. It does not move the robot. Once it passes, launch:
+The check must report a running physical daemon, with both simulation flags false. The physical preset uses Reachy’s camera and speaker. Use `--recognizer local` for either launch if testing offline. Stop with Ctrl+C.
 
-```sh
-.venv312/bin/python app.py --settings deploy-wireless.json
-```
+Open **operator:** [localhost:8765](http://localhost:8765/) and **student:** [localhost:8765/student](http://localhost:8765/student), preferably on an extended display. Both are served from the same Mac; this release listens on localhost, not another tablet. Keep the operator screen away from students.
 
-Open [localhost:8765](http://localhost:8765/). Leave Terminal running; **Ctrl+C** stops the app. Confirm **Physical Reachy** and **Camera: reachy**, then wait for camera readiness and a fresh positioning preview. First startup may take several minutes for model/voice preparation.
+1. Wait for camera readiness; verify the preview follows a hand in front of the selected camera. Physical mode must say **Camera: reachy**.
+2. Let the student tap the magic box. It draws without repetition until the word bank is exhausted; both screens receive the same word. Browser chimes unlock on the student’s tap; the sound toggle mutes them.
+3. Show one steady sign at a time. OpenAI waits about 0.6 seconds for a steady hand before the API request; network/model time is additional and shown in the operator view. A recorded letter gets a chime, a small Reachy gesture, and a student progress sparkle. A sparkle means recorded, not correct.
+4. Lower the hand out of view briefly between signs; the app waits for a clear view before reading another. No approval is needed in automatic mode. **Require confirmation** restores supervised proposals when needed.
+5. If needed, **Pause reading**, then choose **Last recorded letter** to correct, or **Next empty slot** to add a missed sign. **Undo** removes the last entry. Corrections do not reload the page. Resume when ready.
+6. Once all letters are recorded, point the wand and press **Cast my spell** on the student screen (or the operator’s Cast button). A first incorrect word gets the exact error count and one whole-word retry; a second error ends in review. **End / new round** resets for the next draw.
 
-## 3. Operator flow and teammate test
+Before participants arrive, test all ten letters with the actual camera. Compare recorded letters and response time against what was signed. Test HEATS success, HEATT → one-error retry, correction/undo, lost internet, and a held hand not being counted twice. Physical camera/audio/gestures and real sign accuracy still require on-site validation.
 
-Keep the operator screen away from participants—it shows the answer.
+## Personality and recovery
 
-1. **Position:** show a hand to Reachy's camera, away from the Mac webcam. Verify the live preview follows it with acceptable delay.
-2. **Start:** choose **HEATS** and press **Start round**. Check Reachy's speaker and head/antenna response.
-3. **Confirm/correct:** show H, E, A, T, S one at a time. Use **Accept & next letter** for a correct proposal, or enter the actual signed letter and press **Save letter & next**. Proposals are not recorded until confirmed.
-4. **Next:** lower the hand briefly between letters. Reading resumes automatically. Use **Undo last letter** to correct a saved entry; **Pause/Resume reading** controls intervention.
-5. **Cast:** after all five letters are recorded, give the wand cue and press **Cast spell**. Correct words produce success/review. A first incorrect attempt gets a spoken count of differing letter positions (without revealing which letters) and one whole-word retry; a second error moves to review. Counts use operator-confirmed letters.
-6. **Recovery test:** start another HEATS round, record HEATT, and cast. Confirm Reachy says one letter needs another try and offers a retry. Check **New round** resets the sequence and timer.
+Small nods/antenna gestures acknowledge recorded letters without judging correctness. To generate varied intros, celebrations, and retry encouragement from `personality_prompt.txt`, run `.venv312/bin/python personality.py` after setting the key, then restart. The app prepares local voice clips once; runtime playback does not wait on dialogue generation. Exact error-count feedback stays deterministic. Without a prepared pack, existing speech remains available.
 
-Record wrong proposals, approximate recognition delays, and manual corrections. Check all ten activity letters before a participant session. Record what was actually signed, even when it differs from the target word.
+If reading fails, inspect the operator warning and `recognition.log`; correct the connection/key/quota, then Resume. Use Reconnect camera after camera initialization errors. For a busy port, stop the previous app or add `--port 8766`. No automatic fallback to the Mac camera occurs in physical mode.
 
-## 4. Troubleshooting
+## Version control
 
-| Problem | Action |
-|---|---|
-| Connection fails | Check the actual robot IP, Wi-Fi, daemon, and port 8000; run `--check` again |
-| Preview missing/frozen | Check `recognition.log` and robot media access; use **Reconnect camera** when offered |
-| Wrong/no prediction | Enter the actual letter manually; do not accept an incorrect proposal |
-| Robot audio fails | Check daemon media; restart with `--audio-output laptop` only if intentionally using laptop sound |
-| Need a hardware-free rehearsal | Run `.venv312/bin/python app.py --robot manual --camera webcam`; this uses the Mac camera and Mac speakers, with no robot movement; it is not a physical-robot test |
-| Port already busy | Stop the previous app with Ctrl+C, or add `--port 8766` and open that port |
+Changes are isolated on `feature/magic-student-auto-recognition`. `checkpoint-before-magic-ui` marks the prior version, including the deployment settings present before this change. To try it later, stop the app, ensure `git status` is clean, and run `git switch --detach checkpoint-before-magic-ui`; return with `git switch feature/magic-student-auto-recognition`. Do not overwrite uncommitted teammate work. Models, environments, and API keys are not versioned.
 
-**Current model:** [SigLIP alphabet image classifier](https://huggingface.co/prithivMLmods/Alphabet-Sign-Language-Detection), with hand cropping and operator confirmation. Edit activity settings in [`config.json`](reachy_asl_wizard/config.json). Physical robot camera/audio and participant recognition accuracy still require on-site verification. [Official Reachy troubleshooting](https://github.com/pollen-robotics/reachy_mini/blob/main/docs/source/troubleshooting.md).
+Run checks from the application folder: `.venv_asl/bin/python -m unittest discover -s tests -v` and `node --check web/ui.js`.

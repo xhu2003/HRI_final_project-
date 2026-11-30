@@ -9,6 +9,7 @@ import time
 import json
 import hashlib
 import wave
+import random
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -21,6 +22,7 @@ def make_sounds(folder):
         "hint": [(440, 0.16), (392, 0.22)],
         "uncertain": [(523, 0.12), (523, 0.12)],
         "timeout": [(392, 0.18), (330, 0.24)],
+        "ack": [(740, 0.055), (988, 0.07)],
     }
     for name, notes in patterns.items():
         path = folder / f"{name}.wav"
@@ -52,6 +54,7 @@ class Robot:
         self.mini = None
         self.events = queue.Queue()
         self.error = ""
+        self.closed = threading.Event()
         self.sound_dir = Path(__file__).parent / "sounds"
         make_sounds(self.sound_dir)
         self.dialogue = {}
@@ -76,6 +79,12 @@ class Robot:
             "uncertain_letter": "Oops, I missed that handshape. Could you show me the same letter again?",
             "retry": "Ready? Let's try the whole spell again, one handshape at a time.",
         })
+        from personality import load_pack
+        self.personality_pack = load_pack()
+        self.personality_choices = {}
+        for cue, lines in self.personality_pack.items():
+            for index, line in enumerate(lines):
+                self.dialogue[f'persona_{cue}_{index}'] = line
         self._prepare_dialogue()
         if enabled and transport == "rest":
             # Reachy Mini Control owns its camera and signaling stream. REST
@@ -96,6 +105,7 @@ class Robot:
             self.thread.start()
 
     def close(self):
+        self.closed.set()
         if self.mini is not None:
             self.mini.__exit__(None, None, None)
 
@@ -175,6 +185,10 @@ class Robot:
         if (self.enabled or self.audio_output == "laptop") and name not in ("none", "idle"):
             self.events.put((name, word, error_count))
 
+    @property
+    def is_busy(self):
+        return self.events.unfinished_tasks > 0
+
     def _worker(self):
         if self.enabled and self.transport == "sdk":
             from reachy_mini.utils import create_head_pose
@@ -209,6 +223,7 @@ class Robot:
                 self.mini.media.play_sound(str(path))
 
         gestures = {
+            "ack": [(0, -4, [0.18, -0.18]), (0, 0, [0, 0])],
             "intro": [(0, 5, [0.25, -0.25])],
             "cast": [(0, -5, [0.35, 0.35]), (0, 4, [-0.35, -0.35])],
             "success": [(-12, 9, [0.6, -0.6]), (12, 9, [-0.6, 0.6]), (0, 0, [0, 0])],
@@ -218,8 +233,9 @@ class Robot:
             "timeout": [(0, -6, [-0.2, -0.2]), (0, 0, [0, 0])],
             "finish": [(0, -6, [-0.2, -0.2]), (0, 0, [0, 0])],
         }
-        while True:
-            name, word, error_count = self.events.get()
+        while not self.closed.is_set():
+            try: name, word, error_count = self.events.get(timeout=.2)
+            except queue.Empty: continue
             try:
                 special_sound = self.sound_dir / f"{name}_{word}.wav"
                 sound = special_sound if name == "success" and special_sound.exists() else self.sound_dir / f"{name}.wav"
@@ -227,6 +243,14 @@ class Robot:
                 voice_cue = f"{name}:{word}" if name in ("intro", "success", "hint", "timeout", "finish") else name
                 if name == 'hint' and error_count:
                     voice_cue = f'hint_count:{error_count}'
+                if name in self.personality_pack:
+                    previous = self.personality_choices.get(name)
+                    choices = [i for i in range(3) if i != previous]
+                    index = random.choice(choices)
+                    candidate = f'persona_{name}_{index}'
+                    if (self.sound_dir / f'voice_{candidate}.wav').exists():
+                        voice_cue = candidate
+                        self.personality_choices[name] = index
                 voice = self.sound_dir / f"voice_{voice_cue.replace(':', '_')}.wav"
                 play(voice)
                 steps = gestures.get(name, []) if self.enabled else []
