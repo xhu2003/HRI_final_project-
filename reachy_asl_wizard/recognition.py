@@ -125,6 +125,7 @@ class SignspellAdapter:
             self.recognizer.reset_hold()
             self.recognizer.attempted = False
             self.recognizer.progress_callback = getattr(self, 'progress_callback', lambda message: None)
+            self.recognizer.guidance_callback = getattr(self, 'guidance_callback', lambda issue: None)
             deadline = time.monotonic() + 3
             while time.monotonic() < deadline:
                 letter, confidence, _ = self.recognizer.predict(self.read_frame())
@@ -192,6 +193,8 @@ class IsolatedCamera:
         self.ready = False
         self.confidence = None
         self.latency_ms = None
+        self.observation = None
+        self.observation_time = 0
         self.preview = None
         self.preview_time = 0
         base = Path(__file__).parent
@@ -218,6 +221,10 @@ class IsolatedCamera:
                     import base64
                     self.preview = base64.b64decode(data['preview'])
                     self.preview_time = time.monotonic()
+                    continue
+                if 'observation' in data:
+                    self.observation = data['observation']
+                    self.observation_time = time.monotonic()
                     continue
                 if 'progress' in data:
                     self.status = data['progress']

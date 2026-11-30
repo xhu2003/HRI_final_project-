@@ -63,7 +63,9 @@ Before participants arrive, test all ten letters with the actual camera. Compare
 
 ## Personality and recovery
 
-Small nods/antenna gestures acknowledge recorded letters without judging correctness. To generate varied intros, celebrations, and retry encouragement from `personality_prompt.txt`, run `.venv312/bin/python personality.py` after setting the key, then restart. The app prepares local voice clips once; runtime playback does not wait on dialogue generation. Exact error-count feedback stays deterministic. Without a prepared pack, existing speech remains available.
+**Pip** is Reachy’s curious apprentice witch’s familiar. With an API key configured, Pip’s lines are composed by the LLM and voiced on demand by OpenAI (`gpt-4o-mini-tts`, `coral`)—no offline voice-pack preparation. This covers the introduction, letter acknowledgements, positioning guidance, whole-word results, and retries. Small listening chimes fill longer detection waits. Guidance uses fresh camera observations, has cooldowns, and is cancelled when the observation or round changes. It never reveals the target sign or judges an individual letter. Exact retry counts remain controlled by the game.
+
+The robot’s sound API needs a short WAV upload, so each live response uses a temporary transport file in ignored `.cache/character/`, deleted after playback. Dialogue generation does not block the web UI. Reading waits briefly for feedback and during playback; detections begun before spoken guidance are discarded. API failures show brief fallback text. Edit `character_prompt.txt` and `VOICE_STYLE` in `character.py` to adjust Pip. `--no-character` restores the prior voice/interaction. The student screen identifies the generated voice.
 
 If reading fails, inspect the operator warning and `recognition.log`; correct the connection/key/quota, then Resume. Use Reconnect camera after camera initialization errors. For a busy port, stop the previous app or add `--port 8766`. No automatic fallback to the Mac camera occurs in physical mode.
 

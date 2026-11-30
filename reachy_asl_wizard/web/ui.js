@@ -2,7 +2,7 @@
 const student=document.body.dataset.view==='student';
 const $=id=>document.getElementById(id);
 let state=null, sending=false, stopped=false, lastEvent=null, soundEnabled=false, audio=null;
-const phaseText={ready:'Ready for a word draw',revealing:'Opening the magic box…',cast:'Ready to cast',paused:'Reading paused',confirm:'Check the proposed letter',lower_hand:'Lower the hand briefly',acknowledging:'Letter recorded',connecting:'Waiting for the camera',watching:'Show one steady sign',retry:'One more try',review:'Round complete',checking:'Casting…'};
+const phaseText={speaking:'Pip is speaking',thinking:'Pip is thinking',ready:'Ready for a word draw',revealing:'Opening the magic box…',cast:'Ready to cast',paused:'Reading paused',confirm:'Check the proposed letter',lower_hand:'Lower the hand briefly',acknowledging:'Letter recorded',connecting:'Waiting for the camera',watching:'Show one steady sign',retry:'One more try',review:'Round complete',checking:'Casting…'};
 function text(id,value){const el=$(id);if(el&&el.textContent!==String(value))el.textContent=value;}
 function show(id,visible){if($(id))$(id).hidden=!visible;}
 function error(message){text('error',message);show('error',Boolean(message));}
@@ -26,10 +26,11 @@ function render(s){
   show('reveal',!ready&&!revealing);text('spell-word',s.word);
   text('student-title',ready?'What magic will you draw?':revealing?'A spell is on its way…':s.state==='retry'?'Let’s try that spell again':s.state==='review'?(s.success?'You brought the magic back!':'Thank you, wizards!'):'Gather your spell letters');
   text('caption',s.caption);slots('student-progress',s.count,s.total);
-  const instruction={ready:'Tap the magic box to begin.',revealing:'Listen… your word is arriving.',watching:`Show sign ${s.count+1} of ${s.total}. Hold your hand steady.`,lower_hand:'Letter recorded! Lower your hand, then show the next sign.',acknowledging:'A spark collected. Get ready for the next sign.',cast:'Point your wand, then tap Cast my spell.',confirm:'Hold on a moment while we check your sign.',connecting:'We’re getting Reachy ready. Please wait.',paused:'One moment. Your guide will help.',retry:`${s.error_count===1?'One letter needs':s.error_count+' letters need'} another try. Try the whole word again.`,review:'Review the signs together. Your guide will start the next round.'};
+  const instruction={speaking:'Listen to Pip, then we’ll keep gathering signs.',thinking:'Hold on a moment—Pip is preparing a little guidance.',ready:'Tap the magic box to begin.',revealing:'Listen… your word is arriving.',watching:`Show sign ${s.count+1} of ${s.total}. Hold your hand steady.`,lower_hand:'Letter recorded! Lower your hand, then show the next sign.',acknowledging:'A spark collected. Get ready for the next sign.',cast:'Point your wand, then tap Cast my spell.',confirm:'Hold on a moment while we check your sign.',connecting:'We’re getting Reachy ready. Please wait.',paused:'One moment. Your guide will help.',retry:`${s.error_count===1?'One letter needs':s.error_count+' letters need'} another try. Try the whole word again.`,review:'Review the signs together. Your guide will start the next round.'};
   text('student-instruction',instruction[s.phase]||phaseText[s.phase]);
   show('student-cast',s.phase==='cast');show('student-retry',s.state==='retry');
-  if(lastEvent!==null&&s.event_id>lastEvent){const events=s.events.filter(e=>e.id>lastEvent);const event=events.at(-1);if(event){chime(event.name);stage.classList.remove('ack','celebrate');void stage.offsetWidth;stage.classList.add(event.name==='success'?'celebrate':'ack');}}
+  if(lastEvent!==null&&s.event_id>lastEvent){const events=s.events.filter(e=>e.id>lastEvent);const event=events.at(-1);if(event){if(['letter','draw','success'].includes(event.name))chime(event.name);stage.classList.remove('ack','celebrate');if(['letter','success'].includes(event.name)){void stage.offsetWidth;stage.classList.add(event.name==='success'?'celebrate':'ack');}}}
+  if(lastEvent!==null&&s.events.some(e=>e.id>lastEvent&&e.name==='listening'))text('connection','Connected · Pip is looking closely…');
   lastEvent=s.event_id;
  }else{
   const active=s.state==='show_letters',complete=active&&s.count===s.total;
@@ -41,6 +42,7 @@ function render(s){
   show('review-controls',Boolean(s.pending));text('proposal',s.pending?`Proposed letter: ${s.pending.letter}`:'');show('correction-controls',active);show('start-controls',s.state==='ready');show('cast',complete&&!s.pending);show('retry',s.state==='retry');show('reset',s.state!=='ready');$('undo').disabled=!s.count;
   show('reconnect',s.source!=='manual'&&(!s.camera_ready||Boolean(s.notice)));
   $('pause').disabled=s.source==='manual';text('pause',s.automatic?'Pause reading':'Resume reading');text('deployment',s.deployment);text('source',s.source);text('audio',s.audio==='robot'?'Reachy speaker':'Computer speakers');text('mode-description',s.auto_accept?'Automatic recording. No approval needed between letters.':'Operator review. Approve or correct each proposal.');text('review-toggle',s.auto_accept?'Require confirmation':'Use automatic recording');
+  text('coach-line',s.coach_line||'Pip gives guidance when a fresh camera observation needs it.');text('coach-status',(s.coach_status||'Restart the app to enable Pip')+(s.observation?' · observed: '+s.observation.replaceAll('_',' '):''));
   const choice=$('word-choice');if(!choice.options.length)for(const word of s.words){const option=document.createElement('option');option.value=option.textContent=word;choice.append(option);}
   if(!s.count&&$('correction-mode').value==='replace')$('correction-mode').value='letter';
   if(s.notice)error(s.notice);

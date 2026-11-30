@@ -34,6 +34,35 @@ class VLMRecognizer(StaticRecognizer):
         self.held_since = None
         self.crops = []
 
+    def observe(self, issue):
+        changed = getattr(self,'observation',None) != issue
+        self.observation = issue
+        now = time.monotonic()
+        if hasattr(self, 'guidance_callback') and (changed or now-getattr(self,'observation_sent',0)>.5):
+            self.guidance_callback(issue)
+            self.observation_sent = now
+
+    def idle_observation(self, frame):
+        import numpy as np
+        self.process(frame)
+        if not self.landmarks:
+            self.observe('multiple_hands' if getattr(self,'hand_count',0)>1 else 'no_hand')
+            return
+        h,w = frame.shape[:2]
+        points = np.array([(p.x,p.y) for p in self.landmarks])
+        xs,ys = points[:,0]*w,points[:,1]*h
+        if max(float(np.ptp(xs)),float(np.ptp(ys)))*1.6 < 75:
+            issue = 'too_small'
+        elif xs.min()<5 or ys.min()<5 or xs.max()>w-5 or ys.max()>h-5:
+            issue = 'clipped'
+        else:
+            previous = getattr(self,'idle_previous',None)
+            movement = (float(np.max(np.linalg.norm(points-previous,axis=1))) /
+                        max(float(np.ptp(points[:,0])),float(np.ptp(points[:,1])),.05)) if previous is not None else 0
+            issue = 'moving' if movement>.12 else 'steady'
+        self.idle_previous = points
+        self.observe(issue)
+
     def predict(self, frame):
         import cv2
         import numpy as np
@@ -43,6 +72,7 @@ class VLMRecognizer(StaticRecognizer):
                                    else 'Keep exactly one whole signing hand in the camera view.')
             self.last_progress = time.monotonic()
         if not self.landmarks:
+            self.observe('multiple_hands' if getattr(self,'hand_count',0)>1 else 'no_hand')
             self.reset_hold()
             return None, 0., None
         h, w = frame.shape[:2]
@@ -51,6 +81,7 @@ class VLMRecognizer(StaticRecognizer):
         movement = (float(np.max(np.linalg.norm(points-self.previous, axis=1))) / max(span, .05)
                     if self.previous is not None else 1.)
         self.previous = points
+        self.observe('moving' if movement > .12 else 'steady')
         if movement > .12 or self.held_since is None:
             self.held_since = time.monotonic()
             self.crops = []
@@ -59,6 +90,7 @@ class VLMRecognizer(StaticRecognizer):
         cx, cy = (xs.max()+xs.min())/2, (ys.max()+ys.min())/2
         # Never ask the cloud to interpret a hand clipped by the sensor edge.
         if side < 75 or xs.min() < 5 or ys.min() < 5 or xs.max() > w-5 or ys.max() > h-5:
+            self.observe('too_small' if side < 75 else 'clipped')
             self.reset_hold()
             return None, 0., None
         crop = frame[max(0, int(cy-side/2)):min(h, int(cy+side/2)),
@@ -78,10 +110,12 @@ class VLMRecognizer(StaticRecognizer):
             return None, 0., None
         if hasattr(self, 'progress_callback'):
             self.progress_callback('Hand steady · OpenAI is reading two fresh hand crops…')
+        self.observe('reading')
         self.attempted = True
         started = time.monotonic()
         letter = classify([jpeg for _, jpeg in self.crops], self.model_name)
         self.inference_ms = round((time.monotonic()-started)*1000)
+        self.observe('recognized' if letter else 'unclear')
         self.reset_hold()
         # No fabricated confidence: the VLM returns a label or abstains.
         return letter, None, None

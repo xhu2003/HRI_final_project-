@@ -3,6 +3,7 @@ import argparse
 import contextlib
 import json
 import sys
+import time
 
 
 def read_frame_reply(stream):
@@ -102,6 +103,8 @@ def main():
             camera = SignspellAdapter(args.source, robot, args.camera_index, args.threshold, recognizer_factory=ImageRecognizer)
         camera.preview_callback = lambda data: reply({'preview': data})
         camera.progress_callback = lambda message: reply({'progress': message})
+        camera.guidance_callback = lambda issue: reply({'observation': issue})
+        camera.recognizer.guidance_callback = camera.guidance_callback
         camera.start_stream()
         camera.read_frame()
         reply({'ready': True, 'source': args.source})
@@ -112,12 +115,17 @@ def main():
             for line in sys.stdin: requests.put(line)
             requests.put(None)
         threading.Thread(target=receive_requests, daemon=True).start()
+        last_inspection = 0
         while True:
             try:
                 try: line = requests.get(timeout=0.15)
                 except queue.Empty:
                     try:
-                        with contextlib.redirect_stdout(sys.stderr): camera.read_frame()
+                        with contextlib.redirect_stdout(sys.stderr):
+                            frame = camera.read_frame()
+                            if hasattr(camera.recognizer,'idle_observation') and time.monotonic()-last_inspection > .4:
+                                camera.recognizer.idle_observation(frame)
+                                last_inspection = time.monotonic()
                     except Exception as exc:
                         reply({'error': str(exc)})
                         break

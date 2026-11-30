@@ -23,6 +23,7 @@ def make_sounds(folder):
         "uncertain": [(523, 0.12), (523, 0.12)],
         "timeout": [(392, 0.18), (330, 0.24)],
         "ack": [(740, 0.055), (988, 0.07)],
+        "listening": [(659,0.045),(784,0.065)],
     }
     for name, notes in patterns.items():
         path = folder / f"{name}.wav"
@@ -34,7 +35,7 @@ def make_sounds(folder):
             count = int(rate * duration)
             for i in range(count):
                 envelope = min(1.0, i / 300, (count - i) / 500)
-                value = int(0.22 * envelope * math.sin(2 * math.pi * frequency * i / rate) * 32767)
+                value = int((0.055 if name=="listening" else 0.22) * envelope * math.sin(2 * math.pi * frequency * i / rate) * 32767)
                 samples.extend(value.to_bytes(2, "little", signed=True))
         with wave.open(str(path), "wb") as wav:
             wav.setnchannels(1)
@@ -110,6 +111,8 @@ class Robot:
             self.mini.__exit__(None, None, None)
 
     def _prepare_dialogue(self):
+        if self.voice_engine == 'openai':
+            return  # Character speech is composed and synthesized at runtime.
         manifest_path = self.sound_dir / ".speech_manifest.json"
         try:
             manifest = json.loads(manifest_path.read_text())
@@ -185,6 +188,10 @@ class Robot:
         if (self.enabled or self.audio_output == "laptop") and name not in ("none", "idle"):
             self.events.put((name, word, error_count))
 
+    def speak(self, path, gesture, valid, on_start=lambda:None):
+        if not self.closed.is_set():
+            self.events.put({'path':path,'gesture':gesture,'valid':valid,'on_start':on_start})
+
     @property
     def is_busy(self):
         return self.events.unfinished_tasks > 0
@@ -194,7 +201,7 @@ class Robot:
             from reachy_mini.utils import create_head_pose
 
         def play(path):
-            if not path.exists():
+            if path is None or not path.exists():
                 return
             if self.transport == 'rest' and self.audio_output == 'robot':
                 key = hashlib.sha256(path.read_bytes()).hexdigest()[:12] + '_' + path.name
@@ -223,6 +230,9 @@ class Robot:
                 self.mini.media.play_sound(str(path))
 
         gestures = {
+            "curious": [(5, 0, [0.12,-0.12]), (0,0,[0,0])],
+            "attentive": [(0, 2, [0.12,-0.12]), (0,0,[0,0])],
+            "welcome": [(-5,3,[0.25,-0.25]),(5,3,[-0.25,0.25]),(0,0,[0,0])],
             "ack": [(0, -4, [0.18, -0.18]), (0, 0, [0, 0])],
             "intro": [(0, 5, [0.25, -0.25])],
             "cast": [(0, -5, [0.35, 0.35]), (0, 4, [-0.35, -0.35])],
@@ -234,25 +244,34 @@ class Robot:
             "finish": [(0, -6, [-0.2, -0.2]), (0, 0, [0, 0])],
         }
         while not self.closed.is_set():
-            try: name, word, error_count = self.events.get(timeout=.2)
+            try: event = self.events.get(timeout=.2)
             except queue.Empty: continue
             try:
-                special_sound = self.sound_dir / f"{name}_{word}.wav"
-                sound = special_sound if name == "success" and special_sound.exists() else self.sound_dir / f"{name}.wav"
-                play(sound)
-                voice_cue = f"{name}:{word}" if name in ("intro", "success", "hint", "timeout", "finish") else name
-                if name == 'hint' and error_count:
-                    voice_cue = f'hint_count:{error_count}'
-                if name in self.personality_pack:
-                    previous = self.personality_choices.get(name)
-                    choices = [i for i in range(3) if i != previous]
-                    index = random.choice(choices)
-                    candidate = f'persona_{name}_{index}'
-                    if (self.sound_dir / f'voice_{candidate}.wav').exists():
-                        voice_cue = candidate
-                        self.personality_choices[name] = index
-                voice = self.sound_dir / f"voice_{voice_cue.replace(':', '_')}.wav"
-                play(voice)
+                if isinstance(event, dict):
+                    if not event['valid'](): continue
+                    event['on_start']()
+                    name, word = event['gesture'], None
+                    if name in ('success','cast','timeout'): play(self.sound_dir / f'{name}.wav')
+                    play(event['path'])
+                    if not event['valid'](): continue
+                else:
+                    name, word, error_count = event
+                    special_sound = self.sound_dir / f"{name}_{word}.wav"
+                    sound = special_sound if name == "success" and special_sound.exists() else self.sound_dir / f"{name}.wav"
+                    play(sound)
+                    voice_cue = f"{name}:{word}" if name in ("intro", "success", "hint", "timeout", "finish") else name
+                    if name == 'hint' and error_count:
+                        voice_cue = f'hint_count:{error_count}'
+                    if name in self.personality_pack:
+                        previous = self.personality_choices.get(name)
+                        choices = [i for i in range(3) if i != previous]
+                        index = random.choice(choices)
+                        candidate = f'persona_{name}_{index}'
+                        if (self.sound_dir / f'voice_{candidate}.wav').exists():
+                            voice_cue = candidate
+                            self.personality_choices[name] = index
+                    voice = self.sound_dir / f"voice_{voice_cue.replace(':', '_')}.wav"
+                    if self.voice_engine != 'openai': play(voice)
                 steps = gestures.get(name, []) if self.enabled else []
                 if self.enabled and name == "success" and word == "MOON":
                     steps = [(0, 12, [0.4, 0.4]), (0, -4, [-0.4, -0.4]), (0, 0, [0, 0])]
@@ -276,4 +295,6 @@ class Robot:
             except Exception as exc:
                 self.error = str(exc)
             finally:
+                if isinstance(event,dict) and event['path']:
+                    event['path'].unlink(missing_ok=True)
                 self.events.task_done()

@@ -88,6 +88,7 @@ def main():
     parser.add_argument('--check', action='store_true', help='Check physical daemon status without moving or opening media')
     parser.add_argument('--recognizer', choices=['local','openai'], default='local')
     parser.add_argument('--openai-model', default=None, help='Override the pinned OpenAI vision model')
+    parser.add_argument('--no-character', action='store_true', help='Disable Pip’s generated guidance')
     parser.add_argument('--review-detections', action='store_true', help='Require operator approval for each proposal')
     preliminary, _ = parser.parse_known_args()
     if preliminary.settings:
@@ -112,6 +113,8 @@ def main():
     if args.recognizer == 'openai' and not os.environ.get('OPENAI_API_KEY'):
         parser.error('Set OPENAI_API_KEY locally before selecting OpenAI. Use --recognizer local for offline rehearsal.')
     config = json.loads((BASE / "config.json").read_text())
+    if not args.no_character and os.environ.get('OPENAI_API_KEY'):
+        config['voice'] = {'engine':'openai','name':'coral'}
     try:
         robot = Robot(enabled=args.robot != "manual", config=config, daemon_port=args.daemon_port, no_media=args.no_media, transport="rest" if args.robot in ("control", "physical") else "sdk", host=args.robot_host, connection_mode=args.connection_mode, audio_output=args.audio_output)
     except Exception as exc:
@@ -131,7 +134,11 @@ def main():
     session = Session(config, robot, adapter, source=args.camera,
                       recognizer=args.recognizer, auto_accept=not args.review_detections,
                       adapter_factory=connect_camera if args.camera != 'manual' else None)
+    from character import CharacterCoach
+    coach = None if args.no_character else CharacterCoach(use_llm=bool(os.environ.get('OPENAI_API_KEY')))
+    session.coach = coach
     threading.Thread(target=session.run, daemon=True).start()
+    threading.Thread(target=session.interaction_loop, daemon=True).start()
     print(f'Operator: http://localhost:{args.port}/ | Student: http://localhost:{args.port}/student', flush=True)
     try:
         with make_server(session, args.port) as server:
@@ -140,6 +147,7 @@ def main():
         pass
     finally:
         session.stop.set()
+        if coach: coach.close()
         if session.adapter: session.adapter.close()
         robot.close()
 

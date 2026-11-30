@@ -16,7 +16,7 @@ and H/R/I/L/T/O by finger configuration. The allowed letters are A,E,H,I,L,M,O,R
 Return only the requested structured classification. Never guess to fill a slot.'''
 
 
-def response_json(content, schema, *, model=DEFAULT_MODEL, instructions=None, max_output_tokens=160):
+def response_json(content, schema, *, model=DEFAULT_MODEL, instructions=None, max_output_tokens=160, timeout=12):
     key = os.environ.get('OPENAI_API_KEY', '').strip()
     if not key:
         raise RuntimeError('Set OPENAI_API_KEY on this computer before using OpenAI recognition.')
@@ -34,7 +34,7 @@ def response_json(content, schema, *, model=DEFAULT_MODEL, instructions=None, ma
                       headers={'Authorization': 'Bearer ' + key,
                                'Content-Type': 'application/json'})
     try:
-        with urlopen(request, timeout=12) as reply:
+        with urlopen(request, timeout=timeout) as reply:
             result = json.load(reply)
     except HTTPError as exc:
         # Do not include request headers, image bodies, or API keys in errors/logs.

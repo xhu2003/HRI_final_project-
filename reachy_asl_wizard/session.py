@@ -26,7 +26,7 @@ class Session:
         self.pending = None
         self.last_detection = None
         self.feedback = 'Open the student screen to draw a spell.'
-        self.caption = 'A little magic is waiting inside…'
+        self.caption = 'I’m Pip, Reachy’s apprentice familiar. Shall we bring a little magic back?'
         self.notice = ''
         self.reveal_until = 0
         self.ack_until = 0
@@ -35,12 +35,66 @@ class Session:
         self.requests = deque(maxlen=256)
         self.events = deque(maxlen=100)
         self.event_id = 0
+        self.coach = None
+        self.coach_wait_until = 0
+        self.last_coach_line = ''
+        self.character_enabled = True
+        self.capture_epoch = 0
+        self.last_listening_sound = self.clock()
+        self.observation_since = self.clock()
+        self.previous_observation = None
 
     def event(self, name, **data):
         self.event_id += 1
         self.events.append({'id': self.event_id, 'name': name, **data})
 
+    def offer_coaching(self, issue):
+        if not self.coach or not self.character_enabled:
+            return False
+        token = self.version
+        expected_state = self.game.state
+        game_event = issue in ('intro','success','retry','timeout','finish','camera_lost') or str(issue).startswith('hint_')
+        def valid():
+            with self.lock:
+                if self.stop.is_set() or token != self.version or (self.busy and issue in ('recorded','complete')):
+                    return False
+                if self.game.state != expected_state: return False
+                if not game_event and self.game.state != 'show_letters': return False
+                if not game_event and issue not in ('recorded','complete'):
+                    if not self.automatic or self.release or not self.adapter or not self.adapter.ready:
+                        return False
+                    current = getattr(self.adapter,'observation',None)
+                    if self.clock()-getattr(self.adapter,'observation_time',0)>6: return False
+                    if issue=='waiting':
+                        if current not in ('steady','reading'): return False
+                    elif current != issue and not (issue=='unclear' and current=='steady'): return False
+                return True
+        def deliver(line,path,gesture):
+            def started():
+                with self.lock:
+                    if valid():
+                        self.coach_wait_until = 0
+                        self.capture_epoch += 1
+                        self.caption = line
+                        self.last_coach_line = line
+                        self.event('coach')
+            with self.lock:
+                if not valid(): return
+                self.caption = line
+                self.last_coach_line = line
+                self.robot.speak(path,'voice_only' if self.busy else gesture,valid,started)
+        if not valid(): return False
+        accepted = self.coach.request(issue,valid,deliver)
+        if accepted:
+            self.coach_wait_until = self.clock()+(10 if game_event else 3.5)
+        return accepted
+
     def effect(self):
+        if self.coach and self.coach.use_llm and self.character_enabled:
+            cue = {'intro':'intro','success':'success','retry':'retry','timeout':'timeout',
+                   'finish':'finish','uncertain':'unclear','uncertain_letter':'unclear'}.get(self.game.effect)
+            if self.game.effect=='hint': cue=f'hint_{self.game.error_count}'
+            if cue and self.offer_coaching(cue): return
         self.robot.perform(self.game.effect, self.game.word, self.game.error_count)
 
     def tick(self):
@@ -50,6 +104,7 @@ class Session:
             self.version += 1
             self.notice = self.adapter.status
             self.feedback = 'Reading paused. Check the camera/model, then Reconnect camera.'
+            if self.game.state=='show_letters': self.offer_coaching('camera_lost')
         if self.game.tick():
             self.version += 1
             self.pending = None
@@ -84,6 +139,7 @@ class Session:
             action = data.get('action')
             if student and action not in ('draw', 'submit', 'retry'):
                 raise ValueError('Use the operator screen for this control.')
+            self.version += 1
             if action in ('draw', 'start'):
                 if self.game.state != 'ready':
                     raise ValueError('A round is already in progress.')
@@ -182,14 +238,15 @@ class Session:
             elif action == 'reset':
                 self.game.reset()
                 self.pending, self.release, self.last_detection = None, False, None
-                self.caption = 'A little magic is waiting inside…'
+                self.caption = 'I’m Pip, Reachy’s apprentice familiar. Shall we bring a little magic back?'
                 self.feedback = 'Ready for a new word draw.'
                 self.event('reset')
             else:
                 raise ValueError('Unknown control.')
-            self.version += 1
             self.notice = ''
             self.requests.append(request_id)
+            if action in ('letter','accept_letter'):
+                self.offer_coaching('complete' if len(self.game.letters)==len(self.game.word) else 'recorded')
 
     def snapshot(self, *, student=False):
         with self.lock:
@@ -205,14 +262,16 @@ class Session:
             elif not self.automatic: phase = 'paused'
             elif self.pending: phase = 'confirm'
             elif self.release: phase = 'lower_hand'
-            elif speaking or self.clock() < self.ack_until: phase = 'acknowledging'
+            elif speaking: phase = 'speaking'
+            elif self.clock() < self.coach_wait_until: phase = 'thinking'
+            elif self.clock() < self.ack_until: phase = 'acknowledging'
             elif not self.adapter or not self.adapter.ready: phase = 'connecting'
             else: phase = 'watching'
             result = {'version': self.version, 'round_id': self.round_id, 'state': game.state,
                       'phase': phase, 'word': '' if game.state == 'ready' else game.word,
                       'count': len(game.letters), 'total': len(game.word), 'remaining': game.remaining(),
                       'retry_used': game.retry_used, 'error_count': game.error_count,
-                      'caption': self.caption, 'event_id': self.event_id,
+                      'caption': self.caption, 'character_name': 'Pip', 'event_id': self.event_id,
                       'events': list(self.events)[-10:], 'success': game.effect == 'success'}
             if not student:
                 result.update(letters=''.join(game.letters), pending=self.pending,
@@ -225,6 +284,8 @@ class Session:
                               audio=getattr(self.robot, 'audio_output', 'laptop'),
                               notice=self.notice or self.robot.error,
                               reconnecting=self.reconnecting,
+                              character_name='Pip', coach_status=self.coach.status if self.coach else 'Character off',
+                              coach_line=self.last_coach_line, observation=getattr(self.adapter,'observation',None),
                               words=list(game.config['word_bank']))
             return result
 
@@ -236,17 +297,18 @@ class Session:
                 or self.game.state != 'show_letters' or self.pending
                 or len(self.game.letters) >= len(self.game.word)
                 or self.clock() < max(self.reveal_until, self.ack_until)
-                or self.clock() < self.next_capture
+                or self.clock() < max(self.next_capture,self.coach_wait_until)
                 or getattr(self.robot, 'is_busy', False)):
                 return
             self.busy = True
             token, adapter, releasing = self.version, self.adapter, self.release
+            capture_epoch = self.capture_epoch
             self.feedback = 'Lower the hand briefly.' if releasing else 'Watching for one steady hand…'
         try:
             result = adapter.wait_release() if releasing else adapter.capture_letter(self.game.config['hold_seconds'])
             with self.lock:
                 self.tick()
-                if token != self.version:
+                if token != self.version or capture_epoch != self.capture_epoch:
                     return
                 if releasing:
                     if result:
@@ -276,6 +338,41 @@ class Session:
         finally:
             with self.lock:
                 self.busy = False
+                if (token == self.version and not releasing and self.automatic
+                    and self.game.state == 'show_letters' and not self.release
+                    and not self.pending and self.adapter and self.adapter.ready):
+                    issue = getattr(self.adapter,'observation',None)
+                    if self.clock()-getattr(self.adapter,'observation_time',0) <= 3:
+                        self.offer_coaching(issue)
+                elif token != self.version and self.release and self.game.state == 'show_letters':
+                    self.offer_coaching('complete' if len(self.game.letters)==len(self.game.word) else 'recorded')
+
+    def interaction_loop(self):
+        while not self.stop.wait(.25):
+            with self.lock:
+                self.tick()
+                if (not self.coach or not self.automatic or not self.adapter or not self.adapter.ready
+                    or self.game.state!='show_letters' or self.pending or self.release
+                    or len(self.game.letters)>=len(self.game.word)
+                    or self.clock()<max(self.reveal_until,self.ack_until)
+                    or getattr(self.robot,'is_busy',False)):
+                    continue
+                now=self.clock()
+                issue=getattr(self.adapter,'observation',None)
+                if issue != self.previous_observation:
+                    self.previous_observation=issue
+                    self.observation_since=now
+                fresh=now-getattr(self.adapter,'observation_time',0)<=6
+                if not fresh: continue
+                if now-self.last_listening_sound>=5:
+                    self.robot.perform('listening')
+                    self.event('listening')
+                    self.last_listening_sound=now
+                if now-self.observation_since>=2:
+                    if issue in ('no_hand','multiple_hands','too_small','clipped','moving','unclear'):
+                        self.offer_coaching(issue)
+                    elif now-self.observation_since>=4 and issue in ('steady','reading'):
+                        self.offer_coaching('waiting')
 
     def run(self):
         while not self.stop.wait(.1):
