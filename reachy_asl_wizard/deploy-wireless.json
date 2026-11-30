@@ -4,5 +4,6 @@
   "robot_host": "192.168.8.232",
   "connection_mode": "network",
   "daemon_port": 8000,
-  "audio_output": "robot"
+  "audio_output": "robot",
+  "recognizer": "openai"
 }

@@ -48,7 +48,7 @@ For the **physical Wireless Reachy**, connect the Mac and robot to the same Wi-F
 .venv312/bin/python app.py --settings deploy-wireless.json --recognizer openai
 ```
 
-The check must report a running physical daemon, with both simulation flags false. The physical preset uses Reachy’s camera and speaker. Use `--recognizer local` for either launch if testing offline. Stop with Ctrl+C.
+The check must report a running physical daemon, with both simulation flags false. The Wireless preset now selects OpenAI recognition and uses Reachy’s camera and speaker. Use `--recognizer local` for either launch if testing offline. Stop with Ctrl+C.
 
 Open **operator:** [localhost:8765](http://localhost:8765/) and **student:** [localhost:8765/student](http://localhost:8765/student), preferably on an extended display. Use the **Operator / Student** switch at the top of either screen; the current round stays intact. **Open student separately** supports a second display. The student view uses a witch’s spell chest, moon, potion, and parchment word reveal. Both are served from the same Mac; this release listens on localhost, not another tablet. Keep the operator screen away from students.
 
