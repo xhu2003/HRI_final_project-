@@ -170,6 +170,13 @@ class SessionTest(unittest.TestCase):
 
 
 class VisionTest(unittest.TestCase):
+    def test_camera_protocol_ignores_sdk_diagnostics(self):
+        from io import StringIO
+        from recognition_worker import read_frame_reply
+        self.assertEqual(read_frame_reply(StringIO('\nSDK startup message\n{"frame":"data"}\n')), {'frame':'data'})
+        with self.assertRaises(RuntimeError):
+            read_frame_reply(StringIO('diagnostic without a reply\n'))
+
     def test_prompt_contains_no_word_bank_or_expected_answer(self):
         for word in CONFIG['word_bank']:
             self.assertNotIn(word, PROMPT)

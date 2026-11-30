@@ -5,6 +5,18 @@ import json
 import sys
 
 
+def read_frame_reply(stream):
+    """SDK diagnostics may share stdout; accept only frame protocol messages."""
+    for line in stream:
+        try:
+            result = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(result, dict) and ('frame' in result or 'error' in result):
+            return result
+    raise RuntimeError('Reachy camera connection closed')
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--source', choices=['webcam', 'reachy'], default='webcam')
@@ -57,14 +69,26 @@ def main():
                 class FrameClient:
                     def __init__(self):
                         self.media = self
+                        # Recognition stays isolated; only the SDK child gets its
+                        # own GStreamer bindings and robot-environment packages.
+                        import os
+                        media_env = os.environ.copy()
+                        # The wheel's .pth bootstrap prepends these values on
+                        # every Python launch. They are single paths, not lists;
+                        # inheriting them creates invalid path:path scanner and
+                        # registry filenames in nested subprocesses.
+                        for key in ('GST_PLUGIN_SCANNER_1_0', 'GST_PLUGIN_SCANNER',
+                                    'GST_REGISTRY_1_0', 'GST_REGISTRY', 'GST_PYTHONPATH_1_0'):
+                            media_env.pop(key, None)
+                        site = base / '.venv312/lib/python3.12/site-packages'
+                        media_env['PYTHONPATH'] = os.pathsep.join(str(path) for path in
+                            (site, site / 'gstreamer_python/lib/python3.12/site-packages') if path.exists())
                         self.child = subprocess.Popen([str(base / '.venv312/bin/python'),
                             str(base / 'reachy_frame_worker.py'), str(args.daemon_port), args.host, args.connection_mode],
-                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=sys.stderr, text=True)
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=sys.stderr, text=True, env=media_env)
                     def get_frame(self):
                         self.child.stdin.write('frame\n'); self.child.stdin.flush()
-                        line = self.child.stdout.readline()
-                        if not line: raise RuntimeError('Reachy camera connection closed')
-                        result = json.loads(line)
+                        result = read_frame_reply(self.child.stdout)
                         if 'error' in result: raise RuntimeError(result['error'])
                         return cv2.imdecode(np.frombuffer(base64.b64decode(result['frame']), np.uint8), cv2.IMREAD_COLOR)
                     def close(self):

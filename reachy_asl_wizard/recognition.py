@@ -93,9 +93,9 @@ class SignspellAdapter:
         if self.stream_stop is None: self.start_stream()
         with self.frame_condition:
             available = self.frame_condition.wait_for(
-                lambda: self.frame_number > self.last_consumed or bool(self.stream_error), timeout=3)
+                lambda: self.frame_number > self.last_consumed or bool(self.stream_error), timeout=12)
             if self.stream_error: raise RecognitionUnavailable(self.stream_error)
-            if not available: raise RecognitionUnavailable('No fresh camera frames for 3 seconds')
+            if not available: raise RecognitionUnavailable('No fresh camera frames for 12 seconds; reconnect Reachy video')
             self.last_consumed = self.frame_number
             return self.latest_frame.copy()
 
