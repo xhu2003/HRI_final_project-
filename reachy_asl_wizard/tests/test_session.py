@@ -119,9 +119,17 @@ class SessionTest(unittest.TestCase):
         def fail(seconds): self.fail('Capture should be gated')
         self.adapter.capture_letter = fail
         self.session.cycle()
+
         self.now += 3
         self.robot.is_busy = True
         self.session.cycle()
+
+    def test_startup_camera_error_pauses_instead_of_waiting_forever(self):
+        self.adapter.ready = False
+        self.adapter.status = 'Recognition error: Camera unavailable'
+        state = self.session.snapshot()
+        self.assertFalse(state['automatic'])
+        self.assertIn('Camera unavailable', state['notice'])
 
     def test_correction_and_success(self):
         self.start()

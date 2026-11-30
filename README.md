@@ -50,7 +50,7 @@ For the **physical Wireless Reachy**, connect the Mac and robot to the same Wi-F
 
 The check must report a running physical daemon, with both simulation flags false. The physical preset uses Reachy’s camera and speaker. Use `--recognizer local` for either launch if testing offline. Stop with Ctrl+C.
 
-Open **operator:** [localhost:8765](http://localhost:8765/) and **student:** [localhost:8765/student](http://localhost:8765/student), preferably on an extended display. Both are served from the same Mac; this release listens on localhost, not another tablet. Keep the operator screen away from students.
+Open **operator:** [localhost:8765](http://localhost:8765/) and **student:** [localhost:8765/student](http://localhost:8765/student), preferably on an extended display. Use the **Operator / Student** switch at the top of either screen; the current round stays intact. **Open student separately** supports a second display. The student view uses a witch’s spell chest, moon, potion, and parchment word reveal. Both are served from the same Mac; this release listens on localhost, not another tablet. Keep the operator screen away from students.
 
 1. Wait for camera readiness; verify the preview follows a hand in front of the selected camera. Physical mode must say **Camera: reachy**.
 2. Let the student tap the magic box. It draws without repetition until the word bank is exhausted; both screens receive the same word. Browser chimes unlock on the student’s tap; the sound toggle mutes them.

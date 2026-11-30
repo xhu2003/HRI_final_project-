@@ -44,6 +44,12 @@ class Session:
         self.robot.perform(self.game.effect, self.game.word, self.game.error_count)
 
     def tick(self):
+        if (self.adapter and not self.adapter.ready and self.automatic
+            and any(term in self.adapter.status.lower() for term in ('error:', 'stopped'))):
+            self.automatic = False
+            self.version += 1
+            self.notice = self.adapter.status
+            self.feedback = 'Reading paused. Check the camera/model, then Reconnect camera.'
         if self.game.tick():
             self.version += 1
             self.pending = None

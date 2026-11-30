@@ -34,7 +34,7 @@ function render(s){
  }else{
   const active=s.state==='show_letters',complete=active&&s.count===s.total;
   text('word',s.word||'Waiting for a draw');text('timer',`${Math.floor(s.remaining/60)}:${String(s.remaining%60).padStart(2,'0')}`);text('feedback',s.feedback);
-  text('phase',phaseText[s.phase]);text('model',s.recognizer==='openai'?'OpenAI vision':'Local SigLIP');
+  text('phase',phaseText[s.phase]);text('model',s.source==='manual'?'Recognition off':s.recognizer==='openai'?'OpenAI vision':'Local SigLIP');
   const detection=s.pending||s.last_detection;text('detected',detection?.letter||'—');
   text('detection-detail',s.pending?'Proposed · awaiting confirmation':s.last_detection?`Recorded via ${s.last_detection.origin}${s.last_detection.latency_ms!=null?' · model '+(s.last_detection.latency_ms/1000).toFixed(1)+' s':''}`:'No letter recorded yet');
   text('camera-status',s.camera_status);slots('sequence',s.count,s.total,s.letters);text('progress',`${s.count} / ${s.total} letters recorded · retry ${s.retry_used?'used':'available'}`);
