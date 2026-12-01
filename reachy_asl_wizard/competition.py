@@ -6,8 +6,8 @@ import uuid
 
 
 class Competition:
-    def __init__(self, seconds=330, *, clock=time.monotonic, store=None):
-        self.seconds,self.clock=seconds,clock
+    def __init__(self, seconds=300, *, clock=time.monotonic, store=None):
+        self.seconds,self.clock=min(300,max(1,int(seconds))),clock
         self.store=Path(store) if store else None
         self.teams=[self.team('Team 1'),self.team('Team 2')]
         self.active_id=self.teams[0]['id']
@@ -90,7 +90,7 @@ class Competition:
     def save(self):
         if not self.store:return
         self.store.parent.mkdir(parents=True,exist_ok=True)
-        state={'teams':self.teams,'active_id':self.active_id,
+        state={'teams':self.teams,'active_id':self.active_id,'duration_seconds':self.seconds,
                'ends_at':time.time()+max(0,self.deadline-self.clock()) if self.deadline is not None else None}
         temporary=self.store.with_suffix('.new.json')
         temporary.write_text(json.dumps(state,indent=2)+'\n');temporary.replace(self.store)
@@ -101,5 +101,9 @@ class Competition:
         if not state.get('teams') or not any(team['id']==state.get('active_id') for team in state['teams']):
             raise ValueError('Invalid competition save: restore .cache/competition.json before starting.')
         self.teams,self.active_id=state['teams'],state['active_id']
+        old_duration=state.get('duration_seconds',330)
         if state.get('ends_at') is not None:
-            self.deadline=self.clock()+max(0,state['ends_at']-time.time());self.tick()
+            ends_at=state['ends_at']-max(0,old_duration-self.seconds)
+            self.deadline=self.clock()+min(self.seconds,max(0,ends_at-time.time()))
+            self.tick()
+        if old_duration!=self.seconds:self.save()

@@ -18,7 +18,7 @@ class CompetitionTest(unittest.TestCase):
         self.now=100
         with self.assertRaises(ValueError):match.select(second)
         match.finish();match.select(second)
-        self.assertEqual(match.remaining(),330)
+        self.assertEqual(match.remaining(),300)
         self.assertEqual(match.snapshot()['score'],0)
         match.start();self.assertTrue(match.award('b','HEATS'))
         self.assertEqual([row['rank'] for row in match.snapshot()['leaderboard']],[1,1])
@@ -35,7 +35,7 @@ class CompetitionTest(unittest.TestCase):
         self.assertTrue(match.award('a','HEATS'))
         self.assertFalse(match.award('a','MASTER'))
         self.assertFalse(match.award('b','HEATS'))
-        self.now=330
+        self.now=300
         self.assertFalse(match.award('c','MASTER'))
         self.assertTrue(match.tick())
         self.assertEqual(match.snapshot()['score'],1)
@@ -54,16 +54,35 @@ class CompetitionTest(unittest.TestCase):
                 match=self.make(store);match.rename('Moon Cats');match.start();match.award('a','HEATS')
             self.now=100
             with patch('competition.time.time',return_value=1100):restored=self.make(store)
-            self.assertEqual(restored.remaining(),230)
+            self.assertEqual(restored.remaining(),200)
             self.assertEqual(restored.snapshot()['score'],1)
             self.assertEqual(restored.active['name'],'Moon Cats')
             self.assertFalse(restored.award('duplicate','HEATS'))
+
+    def test_team_limit_cannot_exceed_five_minutes(self):
+        match=Competition(seconds=600,clock=lambda:self.now)
+        match.start()
+        self.assertEqual(match.remaining(),300)
+        self.now=300
+        self.assertTrue(match.tick())
+
+    def test_old_turn_is_shortened_without_resetting_scores_or_elapsed_time(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store=Path(folder)/'competition.json'
+            original=self.make();original.active['started']=True;original.active['words']={'a':'HEATS'}
+            store.write_text(json.dumps({'teams':original.teams,'active_id':original.active_id,'ends_at':1330}))
+            self.now=100
+            with patch('competition.time.time',return_value=1100):
+                restored=self.make(store)
+                self.assertEqual(restored.remaining(),200)
+                self.assertEqual(restored.snapshot()['score'],1)
+                self.assertEqual(self.make(store).remaining(),200)
 
     def test_reset_preserves_names_but_clears_scores_and_time(self):
         match=self.make();match.rename('Fireflies');match.start();match.award('a','HEATS')
         match.reset()
         self.assertEqual(match.active['name'],'Fireflies')
-        self.assertEqual(match.remaining(),330)
+        self.assertEqual(match.remaining(),300)
         self.assertFalse(match.active['started'])
         self.assertTrue(all(row['score']==0 for row in match.snapshot()['leaderboard']))
 
@@ -73,8 +92,8 @@ class CompetitionTest(unittest.TestCase):
         self.now=1;session.tick();self.assertIsNone(session.competition.deadline)
         self.now=3;robot.is_busy=True;session.tick();self.assertIsNone(session.competition.deadline)
         self.now=15;robot.is_busy=False;session.tick()
-        self.assertEqual(session.competition.remaining(),330)
-        self.assertEqual(session.competition.deadline,345)
+        self.assertEqual(session.competition.remaining(),300)
+        self.assertEqual(session.competition.deadline,315)
 
     def test_all_ten_words_score_once_and_end_team(self):
         session=Session(CONFIG,FakeRobot(),source='manual',clock=lambda:self.now)

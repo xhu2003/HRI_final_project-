@@ -1,5 +1,5 @@
 {
-  "round_seconds": 330,
+  "round_seconds": 300,
   "hold_seconds": 2.0,
   "confidence_threshold": 0.75,
   "voice": {

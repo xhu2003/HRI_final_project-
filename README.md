@@ -1,6 +1,6 @@
 # HRI_final_project
 
-Reachy’s spell room is a team ASL competition. Each team gets **5 minutes 30 seconds total** to complete as many word spells as possible. The student screen has the live team timer, score, and leaderboard.
+Reachy’s spell room is a team ASL competition. Each team gets **5 minutes total** to complete as many word spells as possible. The student screen has the live team timer, score, and leaderboard.
 
 **Letter pairs:** EL · MS · RH · OA · IT
 
@@ -39,10 +39,10 @@ For a Mac-camera rehearsal, use `.venv312/bin/python app.py --robot manual --cam
 
 1. In **Team setup**, choose and name the teams. **Manage competition** adds teams or resets all scores/timers for a new competition.
 2. Check the live camera. Physical mode must say **Camera: reachy**. Keep one signing hand fully visible.
-3. The student opens the spell chest. Pip introduces the team turn; its **5:30 starts after the introduction and camera readiness**.
+3. The student opens the spell chest. Pip introduces the team turn; its **5:00 starts after the introduction and camera readiness**.
 4. Show one letter at a time. Matching readings fill the current slot; nonmatching readings stay on that slot with immediate guidance. Lower the hand briefly between attempts. Unclear images add no letter. There is no whole-word retry limit; keep practising the current letter within the team’s remaining time.
 5. Completing every letter earns **one word point automatically**. The next uncompleted word follows after a brief celebration. The team timer continues; there is no Cast button or timer reset between words. Each configured word scores once per team.
-6. At time-up, the team’s score is final. Completing all ten words also ends its turn. Choose the next team; it receives a fresh 5:30. The student leaderboard retains everyone’s scores, with equal ranks for ties.
+6. At time-up, the team’s score is final. Completing all ten words also ends its turn. Choose the next team; it receives a fresh 5:00. The student leaderboard retains everyone’s scores, with equal ranks for ties.
 
 If recognition misreads a student, pause reading and enter what was actually signed in **Current sign / current slot**. To retract a falsely accepted letter, use **Last accepted letter** or **Undo**. Undo during the word-completion celebration also retracts its point. **Require confirmation** enables operator review when needed. **End team turn** finishes early without scoring an incomplete word.
 
@@ -54,7 +54,7 @@ Pip uses live LLM dialogue and OpenAI’s conversational voice. Magical themes a
 
 The Wireless preset uses OpenAI vision; `--recognizer local` selects the existing local classifier. Neither has established participant accuracy. OpenAI errors pause reading; camera loss is not treated as a wrong sign. Speech uses temporary WAV uploads required by Reachy’s sound API, deleted locally after playback. Keys, clips, models, and scores are excluded from Git.
 
-Before students arrive, test all ten letters on the physical camera. Check a wrong first letter stays at zero progress, correcting it advances one slot, a whole word adds exactly one point, the next word keeps the same timer, and a second team starts at 5:30. Check undo, camera loss, and restart recovery. Logs are in `recognition.log`.
+Before students arrive, test all ten letters on the physical camera. Check a wrong first letter stays at zero progress, correcting it advances one slot, a whole word adds exactly one point, the next word keeps the same timer, and a second team starts at 5:00. Check undo, camera loss, and restart recovery. Logs are in `recognition.log`.
 
 Checks: `.venv_asl/bin/python -m unittest discover -s tests -v` and `node --check web/ui.js`.
 

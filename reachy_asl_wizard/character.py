@@ -14,9 +14,9 @@ from openai_vision import response_json
 
 BASE = Path(__file__).parent
 CUES = {
-    'intro': ('A team is beginning its five-minute-thirty-second turn; every completed word earns one point.',
-              'Introduce Pip, Reachy’s apprentice familiar. Explain five minutes thirty, one sign at a time, lowering the hand between signs, and help until each letter matches. Completed words earn a point. No wand or cast button is needed.',
-              'I’m Pip, Reachy’s apprentice familiar! You have five minutes thirty to collect word spells. Show one sign at a time and lower your hand between signs. Every completed word earns a point!', 'welcome'),
+    'intro': ('A team is beginning its five-minute turn; every completed word earns one point.',
+              'Introduce Pip, Reachy’s apprentice familiar. Explain five minutes, one sign at a time, lowering the hand between signs, and help until each letter matches. Completed words earn a point. No wand or cast button is needed.',
+              'I’m Pip, Reachy’s apprentice familiar! You have five minutes to collect word spells. Show one sign at a time and lower your hand between signs. Every completed word earns a point!', 'welcome'),
     'new_word': ('The same team has a new word; its original turn timer continues.', 'Briefly welcome the new word using the round theme. Do not read a letter or add rules.', 'A fresh spell! Let’s catch those sparks.', 'attentive'),
     'letter_correct': ('The game confirmed the current letter matches its slot.', 'Give brief varied praise, then invite lowering the hand. Do not reveal the next letter.', 'Spark caught! Lower your hand for the next.', 'voice_only'),
     'team_end': ('The team turn has finished. The leaderboard contains the actual scores.', 'Thank the team and invite looking at the leaderboard. Never invent a score or a winner.', 'Your magic adventure is complete! Let’s see the leaderboard.', 'attentive'),
@@ -73,7 +73,7 @@ def character_line(issue, recent=(), context=None):
         or mentioned-allowed or re.search(forbidden,line,re.I)):
         return fallback
     if letter_feedback and not re.search(r'\b'+issue[-1]+r'\b',line):return fallback
-    if issue=='intro' and not all(term in line.lower() for term in ('pip','sign','hand','point','five','thirty')):
+    if issue=='intro' and not all(term in line.lower() for term in ('pip','sign','hand','point','five')):
         return fallback
     if issue=='success' and re.search(r'\b([2-9][0-9]*|two|three|four|five|six|seven|eight|nine|ten)\b',line,re.I):return fallback
     if issue=='team_end' and re.search(r'\b(won|winner|wins|first place)\b',line,re.I):return fallback
