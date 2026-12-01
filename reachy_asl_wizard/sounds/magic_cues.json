@@ -1,0 +1,23 @@
+{
+  "letter": {
+    "file": "magic_letter.wav",
+    "source": "universfield-spell-casting-229208.mp3",
+    "creator": "Universfield",
+    "seconds": 2.0,
+    "use": "Accepted letter"
+  },
+  "wand": {
+    "file": "magic_wand.wav",
+    "source": "universfield-magic-spell-278824.mp3",
+    "creator": "Universfield",
+    "seconds": 5.88,
+    "use": "Operator-triggered wand celebration"
+  },
+  "intro": {
+    "file": "magic_intro.wav",
+    "source": "emand_edroff-fairy-dust-magical-chime-576279.mp3",
+    "creator": "Emand Edroff",
+    "seconds": 3.0,
+    "use": "First session introduction; excerpt"
+  }
+}

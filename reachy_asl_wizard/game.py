@@ -45,7 +45,7 @@ class Game:
             self.state='review';self.effect='success';self.message='Word complete! One point for your team.'
         else:
             self.effect='letter_correct'
-            praise=('That helped my magic!', 'A spell piece restored!', 'My magic is returning!')[position % 3]
+            praise=('That repaired my spell!', 'Another spell piece ready!', 'The spell is taking shape!')[position % 3]
             self.message=praise+' Briefly lower your hand, then continue.'
         return True
 

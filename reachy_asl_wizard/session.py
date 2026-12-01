@@ -23,6 +23,7 @@ class Session:
         self.competition = competition or Competition(config["round_seconds"],clock=clock)
         self.word_key = None
         self.auto_next_at = None
+        self.awaiting_wand = False
         self.letter_coach_issue = None
         self.lock = threading.RLock()
         self.stop = threading.Event()
@@ -62,7 +63,7 @@ class Session:
             return False
         token = self.version
         expected_state = self.game.state
-        game_event = issue in ('intro','new_word','success','letter_correct','team_end','timeout','finish','camera_lost') or str(issue).startswith('letter_retry_')
+        game_event = issue in ('intro','new_word','success','letter_correct','word_ready','team_end','timeout','finish','camera_lost') or str(issue).startswith('letter_retry_')
         def valid():
             with self.lock:
                 if self.pending or not self.character_enabled or self.stop.is_set() or token != self.version or (self.busy and issue in ('recorded','complete')):
@@ -99,6 +100,8 @@ class Session:
         return accepted
 
     def effect(self):
+        if self.game.effect=='intro' and not self.competition.active['started']:
+            self.robot.perform('intro_sound')
         if self.coach and self.coach.use_llm and self.character_enabled:
             cue = {'success':'success','timeout':'team_end','finish':'team_end',
                    'uncertain':'unclear','uncertain_letter':'unclear'}.get(self.game.effect)
@@ -116,15 +119,15 @@ class Session:
         if hasattr(self.robot,'set_idle'):self.robot.set_idle(False)
         self.version+=1;self.round_id+=1;self.word_key=uuid.uuid4().hex
         self.game.reset();self.game.start(word,self.competition.deadline)
-        self.auto_next_at=None;self.pending=None;self.release=False;self.last_detection=None
+        self.auto_next_at=None;self.awaiting_wand=False;self.pending=None;self.release=False;self.last_detection=None
         self.automatic=self.source!='manual';self.next_capture=0;self.reveal_until=self.clock()+2
         self.caption='Another word to restore my magic. We’ll work through it together.'
         self.feedback='The word is shared on both screens. Only matching letters advance.'
         self.letter_coach_issue=None
-        self.effect();self.event('draw')
+        self.effect();self.event('draw',intro=not self.competition.active['started'])
 
     def finish_team(self):
-        self.competition.finish();self.auto_next_at=None;self.pending=None;self.automatic=False
+        self.competition.finish();self.auto_next_at=None;self.awaiting_wand=False;self.pending=None;self.automatic=False
         self.game.state='review';self.game.effect='timeout';self.version+=1
         self.caption=f"{self.competition.active['name']} completed {len(self.competition.active['words'])} words!"
         self.feedback='Team turn complete. Select the next team in Team setup.'
@@ -137,7 +140,7 @@ class Session:
             self.feedback='Reading paused. Check the camera/model, then Reconnect camera.'
             if self.game.state=='show_letters':self.offer_coaching('camera_lost')
         if self.competition.tick():
-            self.auto_next_at=None;self.pending=None;self.automatic=False
+            self.auto_next_at=None;self.awaiting_wand=False;self.pending=None;self.automatic=False
             self.game.state='review';self.game.effect='timeout';self.version+=1
             self.caption=f"Time is up! {self.competition.active['name']}: {len(self.competition.active['words'])} completed words."
             self.feedback='Team turn finished. Select the next team.'
@@ -171,12 +174,12 @@ class Session:
             self.feedback=self.caption=retry_guidance(self.game.last_attempt['expected'],self.game.error_count)
             self.robot.perform('letter_retry');self.event('letter_retry',position=len(self.game.letters))
         elif self.game.state=='review':
+            self.robot.perform('ack',self.game.word);self.event('letter',count=len(self.game.letters))
             if self.competition.award(self.word_key,self.game.word):
-                self.auto_next_at=self.clock()+6
-                self.caption=self.feedback='My magic’s returning! One point. Point your wand to celebrate!'
-                self.robot.perform('success',self.game.word)
-                if self.coach and self.character_enabled:self.offer_coaching('success')
-                self.event('success')
+                self.awaiting_wand=True;self.auto_next_at=None
+                self.caption=self.feedback='The word is ready! Point your wand at the tree to release my magic.'
+                if self.coach and self.character_enabled:self.offer_coaching('word_ready')
+                self.event('word_ready')
             else:self.finish_team()
             self.letter_coach_issue=None
         else:
@@ -185,7 +188,7 @@ class Session:
 
     def undo_letter(self):
         if self.competition.active['finished']:raise ValueError('This team’s turn has ended.')
-        self.game.undo();self.competition.revoke(self.word_key);self.auto_next_at=None
+        self.game.undo();self.competition.revoke(self.word_key);self.auto_next_at=None;self.awaiting_wand=False
         self.pending=None;self.release=self.source!='manual';self.letter_coach_issue=None;self.last_detection=None
         self.caption=self.feedback=self.game.message
 
@@ -206,6 +209,14 @@ class Session:
             if action in ('draw','start'):
                 if self.game.state!='ready':raise ValueError('The team’s words advance automatically.')
                 self.start_word(data.get('word') if action=='start' else None)
+            elif action == 'cast_spell':
+                if not self.awaiting_wand or self.competition.active['finished']:
+                    raise ValueError('Complete the word before casting its spell.')
+                self.awaiting_wand=False;self.auto_next_at=self.clock()+6
+                self.caption=self.feedback='Your wand is releasing the tree’s magic! Thank you for helping me!'
+                self.robot.perform('cast',self.game.word)
+                if self.coach and self.character_enabled:self.offer_coaching('success')
+                self.event('success')
             elif action == 'override_correct':
                 if self.game.state!='show_letters' or len(self.game.letters)>=len(self.game.word):
                     raise ValueError('There is no current sign to override.')
@@ -283,7 +294,7 @@ class Session:
             elif action=='end_team':self.finish_team()
             elif action=='reset_match':
                 self.competition.reset();self.game.reset();self.pending=None;self.release=False
-                self.auto_next_at=None;self.last_detection=None;self.coach_wait_until=0
+                self.auto_next_at=None;self.awaiting_wand=False;self.last_detection=None;self.coach_wait_until=0
                 self.caption='Choose the first team to begin a new match.'
                 self.feedback='All team scores and timers reset.';self.event('reset')
             else:
@@ -302,6 +313,7 @@ class Session:
             reveal = self.clock() < self.reveal_until
             speaking = bool(getattr(self.robot, 'is_busy', False))
             if competition['finished']:phase='team_finished'
+            elif self.awaiting_wand:phase='awaiting_wand'
             elif self.auto_next_at is not None:phase='word_complete'
             elif game.state == 'ready': phase = 'ready'
             elif reveal: phase = 'revealing'

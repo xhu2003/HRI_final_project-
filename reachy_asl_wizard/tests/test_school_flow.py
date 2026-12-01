@@ -55,7 +55,10 @@ class SchoolFlowTest(unittest.TestCase):
         self.start();deadline=self.session.competition.deadline
         for letter in 'HEATS':self.action('letter',letter=letter)
         self.assertIn('Point your wand',self.session.caption)
-        self.assertEqual(self.robot.effects.count(('success','HEATS')),1)
+        self.assertEqual(self.robot.effects.count(('ack','HEATS')),5)
+        self.assertEqual(self.session.snapshot()['phase'],'awaiting_wand')
+        self.action('cast_spell')
+        self.assertEqual(self.robot.effects.count(('cast','HEATS')),1)
         self.assertEqual(self.session.competition.snapshot()['score'],1)
         self.now+=5;self.session.tick()
         self.assertEqual(self.session.snapshot()['phase'],'word_complete')

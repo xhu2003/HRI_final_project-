@@ -275,13 +275,15 @@ class Robot:
             else:
                 self.mini.media.play_sound(str(path))
 
+        cue_files={'ack':'magic_letter.wav','cast':'magic_wand.wav','intro_sound':'magic_intro.wav'}
+
         gestures = {
             "curious": [(5, 0, [0.12,-0.12]), (0,0,[0,0])],
             "attentive": [(0, 2, [0.12,-0.12]), (0,0,[0,0])],
             "welcome": [(-5,3,[0.25,-0.25]),(5,3,[-0.25,0.25]),(0,0,[0,0])],
             "ack": [(0, -4, [0.18, -0.18]), (0, 0, [0, 0])],
             "intro": [(0, 5, [0.25, -0.25])],
-            "cast": [(0, -5, [0.35, 0.35]), (0, 4, [-0.35, -0.35])],
+            "cast": [(-6, 5, [0.35, -0.35]), (6, 8, [-0.35, 0.35]), (0, 3, [0.3, 0.3]), (0, 0, [0, 0])],
             "success": [(-12, 9, [0.6, -0.6]), (12, 9, [-0.6, 0.6]), (0, 0, [0, 0])],
             "hint": [(-7, -4, [-0.2, -0.2]), (0, 0, [0, 0])],
             "uncertain": [(6, 0, [0.1, -0.1])],
@@ -294,6 +296,8 @@ class Robot:
             except queue.Empty:
                 self._idle_step()
                 continue
+            sound_thread=None
+            sound_errors=[]
             try:
                 if isinstance(event, dict):
                     if not event['valid'](): continue
@@ -306,7 +310,14 @@ class Robot:
                     name, word, error_count = event
                     special_sound = self.sound_dir / f"{name}_{word}.wav"
                     sound = special_sound if name == "success" and special_sound.exists() else self.sound_dir / f"{name}.wav"
-                    play(sound)
+                    if name in cue_files:sound=self.sound_dir/cue_files[name]
+                    if name=='cast':
+                        def celebrate_audio():
+                            try:play(sound)
+                            except Exception as exc:sound_errors.append(exc)
+                        sound_thread=threading.Thread(target=celebrate_audio,daemon=True)
+                        sound_thread.start()
+                    else:play(sound)
                     voice_cue = f"{name}:{word}" if name in ("intro", "success", "hint", "timeout", "finish") else name
                     if name == 'hint' and error_count:
                         voice_cue = f'hint_count:{error_count}'
@@ -340,9 +351,13 @@ class Robot:
                             antennas=antennas,
                             duration=0.55,
                         )
+                if sound_thread:
+                    sound_thread.join()
+                    if sound_errors:raise sound_errors[0]
             except Exception as exc:
                 self.error = str(exc)
             finally:
+                if sound_thread and sound_thread.is_alive():sound_thread.join()
                 if isinstance(event,dict) and event['path']:
                     event['path'].unlink(missing_ok=True)
                 self.events.task_done()

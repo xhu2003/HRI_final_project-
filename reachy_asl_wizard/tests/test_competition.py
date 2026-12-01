@@ -107,6 +107,7 @@ class CompetitionTest(unittest.TestCase):
         for _ in CONFIG['word_bank']:
             word=session.game.word;self.assertNotIn(word,seen);seen.add(word)
             for letter in word:action('letter',letter=letter)
+            action('cast_spell')
             self.now+=7;session.tick()
         self.assertEqual(session.competition.snapshot()['score'],len(CONFIG['word_bank']))
         self.assertTrue(session.competition.active['finished'])

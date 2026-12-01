@@ -50,6 +50,13 @@ class HttpTest(unittest.TestCase):
             self.post('/api/action', {'action':'reset','request_id':'stale','version':0})
         self.assertEqual(error.exception.code, 409)
 
+    def test_magic_sound_routes_return_wave_audio(self):
+        for name in ('letter','wand','intro'):
+            body,headers=self.get('/sounds/'+name+'.wav')
+            self.assertEqual(body[:4],b'RIFF')
+            self.assertEqual(headers['Content-Type'],'audio/wav')
+        with self.assertRaises(HTTPError):self.get('/sounds/unknown.wav')
+
     def test_stale_preview_and_unknown_route(self):
         with self.assertRaises(HTTPError) as error: self.get('/preview.jpg')
         self.assertEqual(error.exception.code, 503)

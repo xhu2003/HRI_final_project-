@@ -45,6 +45,9 @@ def make_server(session, port):
                 if not current or not current.preview or time.monotonic()-current.preview_time > 3:
                     return self.reply({'error': 'No fresh camera frame'}, status=503)
                 return self.reply(current.preview, 'image/jpeg')
+            magic_sounds={'/sounds/letter.wav':'magic_letter.wav','/sounds/wand.wav':'magic_wand.wav','/sounds/intro.wav':'magic_intro.wav'}
+            if path in magic_sounds:
+                return self.reply((BASE/'sounds'/magic_sounds[path]).read_bytes(),'audio/wav')
             if path in assets:
                 name, kind = assets[path]
                 return self.reply((BASE / 'web' / name).read_bytes(), kind)

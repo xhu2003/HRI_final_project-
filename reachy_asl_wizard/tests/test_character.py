@@ -128,6 +128,8 @@ class CharacterTest(unittest.TestCase):
         action('letter',letter='H')
         self.assertEqual(events[-1],'letter_correct')
         for letter in 'EATS':action('letter',letter=letter)
+        self.assertEqual(events[-1],'word_ready')
+        action('cast_spell')
         self.assertEqual(events[-1],'success')
         self.assertEqual(session.competition.snapshot()['score'],1)
 

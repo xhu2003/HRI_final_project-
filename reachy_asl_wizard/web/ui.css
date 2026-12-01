@@ -56,3 +56,5 @@ body[data-view="operator"] .word-panel #feedback{margin-top:16px}
 body[data-view="operator"] .override-actions{margin:0 0 20px}
 body[data-view="operator"] .intervention-actions{display:grid;gap:12px}
 body[data-view="operator"] .intervention-actions button{text-align:left;width:100%}
+
+#wand-tree{width:144px;margin:12px auto}#wand-tree svg{display:block;width:100%}#wand-tree .released-magic{opacity:.25}#wand-tree.magic-released .magic-leaves{fill:#b1bf78;transition:fill 1s}#wand-tree.magic-released .released-magic{animation:tree-release 6s ease-out both}@keyframes tree-release{0%{opacity:.3;transform:translateY(0)}35%{opacity:1}100%{opacity:0;transform:translateY(-26px)}}body[data-view="operator"] #wand-controls{border-color:var(--gold)}body[data-view="operator"] #wand-controls p{font-size:14px;margin-bottom:16px}
