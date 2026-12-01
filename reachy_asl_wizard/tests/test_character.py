@@ -17,21 +17,27 @@ class CharacterTest(unittest.TestCase):
             line=character_line('clipped',['One spark collected.'])
             self.assertIn('hand',line)
             payload=json.loads(request.call_args.args[0][0]['text'])
-            self.assertEqual(set(payload),{'observation','permitted_instruction','recent_lines'})
+            self.assertEqual(set(payload),{'observation','permitted_instruction','recent_lines','round_theme'})
             for word in CONFIG['word_bank']:self.assertNotIn(word,json.dumps(payload))
 
     def test_recording_is_never_called_correct(self):
         with patch('character.response_json',return_value={'line':'Perfect, that was the correct sign!' }):
-            self.assertEqual(character_line('recorded'),CUES['recorded'][2])
+            self.assertEqual(character_line('waiting'),CUES['waiting'][2])
 
-    def test_retry_count_cannot_be_invented_by_llm(self):
-        with patch('character.response_json',return_value={'line':'Three letters need another try.'}):
-            self.assertTrue(character_line('hint_2').startswith('2 letters need another try.'))
+    def test_letter_retry_cannot_name_a_different_target(self):
+        with patch('character.response_json',return_value={'line':'Try B again, spell maker.'}):
+            line=character_line('letter_retry_A')
+            self.assertEqual(line,CUES['letter_retry_A'][2])
+            self.assertIn('A',line)
+
+    def test_word_celebration_cannot_invent_extra_points(self):
+        with patch('character.response_json',return_value={'line':'Two points for your magic!'}):
+            self.assertEqual(character_line('success'),CUES['success'][2])
 
     def test_intro_contains_character_and_signing_flow(self):
         with patch('character.response_json',return_value={'line':'Hello!'}):
             line=character_line('intro')
-        for word in ('Pip','sign','hand','cast'):self.assertIn(word,line)
+        for word in ('Pip','sign','hand','point'):self.assertIn(word,line)
 
     def coach_without_thread(self):
         with patch('character.threading.Thread.start'):
@@ -57,7 +63,7 @@ class CharacterTest(unittest.TestCase):
         session=Session(CONFIG,robot,adapter,source='reachy',clock=lambda:self.now)
         session.game.start('HEATS')
         jobs=[]
-        session.coach=SimpleNamespace(request=lambda *args:jobs.append(args) or True)
+        session.coach=SimpleNamespace(request=lambda *args,**kwargs:jobs.append(args) or True)
         self.assertTrue(session.offer_coaching('clipped'))
         issue,valid,deliver=jobs[0]
         self.assertTrue(valid())
@@ -72,7 +78,7 @@ class CharacterTest(unittest.TestCase):
         session=Session(CONFIG,FakeRobot(),adapter,source='reachy',clock=lambda:self.now)
         session.game.start('HEATS');session.release=True
         jobs=[]
-        session.coach=SimpleNamespace(request=lambda *args:jobs.append(args) or True)
+        session.coach=SimpleNamespace(request=lambda *args,**kwargs:jobs.append(args) or True)
         self.assertFalse(session.offer_coaching('no_hand'))
         self.assertFalse(jobs)
 
@@ -94,7 +100,7 @@ class CharacterTest(unittest.TestCase):
         session=Session(CONFIG,robot,adapter,source='reachy',clock=lambda:self.now)
         session.game.start('HEATS')
         robot.speak=lambda path,gesture,valid,started:started()
-        def request(issue,valid,deliver):
+        def request(issue,valid,deliver,**kwargs):
             deliver('Bring your whole hand into view.',None,'curious')
             return True
         session.coach=SimpleNamespace(request=request)
@@ -106,25 +112,24 @@ class CharacterTest(unittest.TestCase):
         self.assertFalse(session.game.letters)
         self.assertGreater(session.capture_epoch,0)
 
-    def test_live_dialogue_follows_game_events_and_exact_error_count(self):
-        robot=FakeRobot();session=Session(CONFIG,robot,source='manual',clock=lambda:10)
+    def test_live_dialogue_follows_immediate_letter_checks(self):
+        robot=FakeRobot();now=[10]
+        session=Session(CONFIG,robot,source='manual',clock=lambda:now[0])
         events=[]
-        session.coach=SimpleNamespace(use_llm=True,status='Ready',request=lambda issue,*args:events.append(issue) or True)
+        session.coach=SimpleNamespace(use_llm=True,status='Ready',request=lambda issue,*args,**kwargs:events.append(issue) or True)
         serial=[0]
         def action(name,**fields):
             serial[0]+=1
             session.action({'action':name,'version':session.version,'request_id':str(serial[0]),**fields})
-        action('start',word='HEATS')
-        for letter in 'HEATT':action('letter',letter=letter)
-        action('submit')
-        self.assertIn('intro',events)
-        self.assertEqual(events[-1],'hint_1')
-        action('retry')
-        self.assertEqual(events[-1],'retry')
-        for letter in 'HEATS':action('letter',letter=letter)
-        action('submit')
+        action('start',word='HEATS');now[0]+=12
+        action('letter',letter='S')
+        self.assertEqual(events[-1],'letter_retry_H')
+        self.assertEqual(len(session.game.letters),0)
+        action('letter',letter='H')
+        self.assertEqual(events[-1],'letter_correct')
+        for letter in 'EATS':action('letter',letter=letter)
         self.assertEqual(events[-1],'success')
-        self.assertNotIn(('success','HEATS',0),robot.effects)
+        self.assertEqual(session.competition.snapshot()['score'],1)
 
     def test_listening_cue_does_not_record_a_letter(self):
         robot=FakeRobot()
@@ -132,7 +137,7 @@ class CharacterTest(unittest.TestCase):
         session=Session(CONFIG,robot,adapter,source='reachy',clock=lambda:10)
         session.game.start('HEATS');session.last_listening_sound=0
         session.previous_observation='no_hand';session.observation_since=0
-        session.coach=SimpleNamespace(request=lambda *args:True)
+        session.coach=SimpleNamespace(request=lambda *args,**kwargs:True)
         waits=iter([False,True])
         session.stop=SimpleNamespace(wait=lambda seconds:next(waits),is_set=lambda:False)
         session.interaction_loop()

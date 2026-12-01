@@ -115,6 +115,8 @@ def main():
     config = json.loads((BASE / "config.json").read_text())
     if not args.no_character and os.environ.get('OPENAI_API_KEY'):
         config['voice'] = {'engine':'openai','name':'coral'}
+    else:
+        config['voice'] = {'engine':'silent'}
     try:
         robot = Robot(enabled=args.robot != "manual", config=config, daemon_port=args.daemon_port, no_media=args.no_media, transport="rest" if args.robot in ("control", "physical") else "sdk", host=args.robot_host, connection_mode=args.connection_mode, audio_output=args.audio_output)
     except Exception as exc:
@@ -131,7 +133,9 @@ def main():
                                  connection_mode=args.connection_mode, recognizer=args.recognizer)
     if args.camera != 'manual':
         adapter = connect_camera()
-    session = Session(config, robot, adapter, source=args.camera,
+    from competition import Competition
+    competition = Competition(config['round_seconds'],store=BASE/'.cache/competition.json')
+    session = Session(config, robot, adapter, source=args.camera,competition=competition,
                       recognizer=args.recognizer, auto_accept=not args.review_detections,
                       adapter_factory=connect_camera if args.camera != 'manual' else None)
     from character import CharacterCoach

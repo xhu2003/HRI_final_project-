@@ -39,19 +39,16 @@ class SessionTest(unittest.TestCase):
         self.action('start', word=word)
         self.now += 3
 
-    def test_draw_shared_idempotent_and_no_duplicates(self):
-        seen = set()
-        for _ in CONFIG['word_bank']:
-            data = {'action': 'draw', 'request_id': str(self.serial)+'draw', 'version': self.session.version}
-            self.session.action(data, student=True)
-            word = self.session.game.word
-            self.assertNotIn(word, seen)
-            seen.add(word)
-            version = self.session.version
-            self.session.action(data, student=True)
-            self.assertEqual(self.session.version, version)
-            self.assertEqual(self.session.snapshot()['word'], self.session.snapshot(student=True)['word'])
-            self.action('reset')
+    def test_draw_shared_idempotent_and_team_clock(self):
+        data={'action':'draw','request_id':'draw','version':self.session.version}
+        self.session.action(data,student=True)
+        version=self.session.version
+        self.session.action(data,student=True)
+        self.assertEqual(self.session.version,version)
+        operator=self.session.snapshot();student=self.session.snapshot(student=True)
+        self.assertEqual(operator['word'],student['word'])
+        self.assertEqual(operator['competition'],student['competition'])
+        self.assertFalse(operator['competition']['started'])
 
     def test_automatic_accept_without_operator_and_release_gate(self):
         self.start()
@@ -131,25 +128,57 @@ class SessionTest(unittest.TestCase):
         self.assertFalse(state['automatic'])
         self.assertIn('Camera unavailable', state['notice'])
 
-    def test_correction_and_success(self):
+    def test_wrong_letter_stays_in_slot_until_correct(self):
         self.start()
-        for letter in 'HEATT': self.action('letter', letter=letter)
-        self.action('replace', letter='S')
-        self.action('submit')
-        self.assertEqual(self.session.game.effect, 'success')
+        for letter in 'HEATT':self.action('letter',letter=letter)
+        self.assertEqual(''.join(self.session.game.letters),'HEAT')
+        self.assertEqual(self.session.game.state,'show_letters')
+        self.assertEqual(self.session.competition.snapshot()['score'],0)
+        self.action('letter',letter='S')
+        self.assertEqual(self.session.game.effect,'success')
+        self.assertEqual(self.session.competition.snapshot()['score'],1)
 
-    def test_all_words_retry_count_then_review(self):
+    def test_false_positive_undo_revokes_word_point(self):
+        self.start()
+        for letter in 'HEATS':self.action('letter',letter=letter)
+        self.assertEqual(self.session.competition.snapshot()['score'],1)
+        self.action('replace',letter='T')
+        self.assertEqual(self.session.competition.snapshot()['score'],0)
+        self.assertEqual(''.join(self.session.game.letters),'HEAT')
+        self.action('letter',letter='S')
+        self.assertEqual(self.session.competition.snapshot()['score'],1)
+
+    def test_all_activity_letters_require_matching_before_advancing(self):
         for word in CONFIG['word_bank']:
-            self.session.game.reset()
+            self.session=Session(copy.deepcopy(CONFIG),self.robot,self.adapter,source='webcam',clock=lambda:self.now)
             self.start(word)
-            wrong = ''.join('A' if letter != 'A' else 'E' for letter in word)
-            for letter in wrong: self.action('letter', letter=letter)
-            self.action('submit')
-            self.assertEqual(self.session.game.error_count, len(word))
-            self.action('retry')
-            for letter in wrong: self.action('letter', letter=letter)
-            self.action('submit')
-            self.assertEqual(self.session.game.state, 'review')
+            for index,expected in enumerate(word):
+                self.action('letter',letter='A' if expected!='A' else 'E')
+                self.assertEqual(len(self.session.game.letters),index)
+                self.action('letter',letter=expected)
+                self.assertEqual(len(self.session.game.letters),index+1)
+            self.assertEqual(self.session.competition.snapshot()['score'],1)
+            self.assertEqual(self.session.game.error_count,len(word))
+
+    def test_auto_next_word_keeps_team_deadline(self):
+        self.start()
+        for letter in 'HEATS':self.action('letter',letter=letter)
+        deadline=self.session.competition.deadline
+        self.now+=3;self.session.tick()
+        self.assertEqual(self.session.game.state,'show_letters')
+        self.assertNotEqual(self.session.game.word,'HEATS')
+        self.assertEqual(self.session.competition.deadline,deadline)
+        self.assertEqual(self.session.snapshot()['competition']['score'],1)
+
+    def test_team_timer_expires_between_words_without_extra_points(self):
+        self.start()
+        for letter in 'HEATS':self.action('letter',letter=letter)
+        self.now=self.session.competition.deadline
+        snapshot=self.session.snapshot()
+        self.assertTrue(snapshot['competition']['finished'])
+        self.assertEqual(snapshot['phase'],'team_finished')
+        self.assertEqual(snapshot['competition']['score'],1)
+        with self.assertRaises(ValueError):self.action('letter',letter='H')
 
     def test_timeout_during_inflight_capture_discards_it(self):
         self.start()

@@ -24,6 +24,7 @@ def make_sounds(folder):
         "timeout": [(392, 0.18), (330, 0.24)],
         "ack": [(740, 0.055), (988, 0.07)],
         "listening": [(659,0.045),(784,0.065)],
+        "letter_retry": [(392,0.06),(440,0.08)],
     }
     for name, notes in patterns.items():
         path = folder / f"{name}.wav"
@@ -111,7 +112,7 @@ class Robot:
             self.mini.__exit__(None, None, None)
 
     def _prepare_dialogue(self):
-        if self.voice_engine == 'openai':
+        if self.voice_engine in ('openai','silent'):
             return  # Character speech is composed and synthesized at runtime.
         manifest_path = self.sound_dir / ".speech_manifest.json"
         try:
@@ -271,7 +272,7 @@ class Robot:
                             voice_cue = candidate
                             self.personality_choices[name] = index
                     voice = self.sound_dir / f"voice_{voice_cue.replace(':', '_')}.wav"
-                    if self.voice_engine != 'openai': play(voice)
+                    if self.voice_engine not in ('openai','silent'): play(voice)
                 steps = gestures.get(name, []) if self.enabled else []
                 if self.enabled and name == "success" and word == "MOON":
                     steps = [(0, 12, [0.4, 0.4]), (0, -4, [-0.4, -0.4]), (0, 0, [0, 0])]

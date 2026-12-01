@@ -1,14 +1,14 @@
 # HRI_final_project
 
-Reachy’s spell room: students draw a word from a digital magic box, then fingerspell it to Reachy. The student and operator screens share one round. Stable detections are recorded automatically; operator correction remains available.
+Reachy’s spell room is a team ASL competition. Each team gets **5 minutes 30 seconds total** to complete as many word spells as possible. The student screen has the live team timer, score, and leaderboard.
 
-**Letters:** EL · MS · RH · OA · IT
+**Letter pairs:** EL · MS · RH · OA · IT
 
 **Words:** HATERS, HEATS, MOTHER, HAMLET, MASTER, ALERTS, EARTHS, MORTAL, TRIALS, HOTELS.
 
 ## Setup
 
-From the repository root (Python 3.12; prepared Mac setup):
+From the repository root, using Python 3.12:
 
 ```sh
 cd reachy_asl_wizard
@@ -17,60 +17,45 @@ python3.12 -m venv .venv312
 python3.12 -m venv .venv_asl
 .venv_asl/bin/python -m pip install -r requirements-recognition.txt
 .venv312/bin/python prepare_models.py
-```
-
-Keep the environments separate. Include the repository’s `sounds/` and `web/` folders. Model downloads require internet.
-
-## Choose recognition
-
-**OpenAI trial:** use an OpenAI API account with billing/model access, then enter the key locally (hidden input):
-
-```sh
 .venv312/bin/python configure_openai.py
 ```
 
-This saves `.openai-key`, excluded from Git. Never share that file or paste keys into chat. Alternatively set `OPENAI_API_KEY` in the launch environment. The trial uses `gpt-5.4-mini-2026-03-17`; `--openai-model MODEL_ID` overrides it. No additional API library is required. Two steady, unmirrored hand crops are sent to OpenAI per reading; target words and expected letters are excluded. `store:false` is requested; this is not a guarantee of zero provider retention. Images are not saved by this application.
+Enter the OpenAI API key at the hidden prompt. It saves to ignored `.openai-key`; never share it. The API account needs billing/model access. Keep both Python environments separate. Include `sounds/` and `web/`. Model downloads need internet.
 
-**Offline:** `--recognizer local` uses the existing SigLIP ASL classifier. Model availability, fine finger positions, hand orientation, and camera quality affect results. Neither route has established accuracy with your participants. OpenAI errors pause reading rather than silently switching models; an unclear result adds no letter and retries after a short pause. VLM confidence percentages are not invented.
+## Connect and launch
 
-## Launch and test
-
-For a hardware-free rehearsal (Mac camera and speakers, no robot movement):
-
-```sh
-.venv312/bin/python app.py --robot manual --camera webcam --recognizer openai
-```
-
-For the **physical Wireless Reachy**, connect the Mac and robot to the same Wi-Fi and start the physical daemon. Set `robot_host` in `deploy-wireless.json` to the actual robot address, then:
+Power on Wireless Reachy, connect it and the Mac to the same Wi-Fi, and start the physical daemon in Reachy Mini Control. Set `robot_host` in `deploy-wireless.json` to the robot’s current address.
 
 ```sh
 .venv312/bin/python app.py --settings deploy-wireless.json --check
-.venv312/bin/python app.py --settings deploy-wireless.json --recognizer openai
+.venv312/bin/python app.py --settings deploy-wireless.json
 ```
 
-The check must report a running physical daemon, with both simulation flags false. The Wireless preset now selects OpenAI recognition and uses Reachy’s camera and speaker. Use `--recognizer local` for either launch if testing offline. Stop with Ctrl+C.
+The check must show a running daemon with both simulation flags false. Open [operator](http://localhost:8765/) and [student](http://localhost:8765/student) screens. Use their **Operator / Student** switch, or **Open student separately** on an extended display. The server listens on localhost; another tablet cannot connect directly.
 
-Open **operator:** [localhost:8765](http://localhost:8765/) and **student:** [localhost:8765/student](http://localhost:8765/student), preferably on an extended display. Use the **Operator / Student** switch at the top of either screen; the current round stays intact. **Open student separately** supports a second display. The student view uses a witch’s spell chest, moon, potion, and parchment word reveal. Both are served from the same Mac; this release listens on localhost, not another tablet. Keep the operator screen away from students.
+For a Mac-camera rehearsal, use `.venv312/bin/python app.py --robot manual --camera webcam --recognizer openai`. This uses Mac speakers and no robot movement. Ctrl+C stops the app. After code updates, stop and restart the Terminal app; refreshing the browser alone is insufficient.
 
-1. Wait for camera readiness; verify the preview follows a hand in front of the selected camera. Physical mode must say **Camera: reachy**.
-2. Let the student tap the magic box. It draws without repetition until the word bank is exhausted; both screens receive the same word. Browser chimes unlock on the student’s tap; the sound toggle mutes them.
-3. Show one steady sign at a time. OpenAI waits about 0.6 seconds for a steady hand before the API request; network/model time is additional and shown in the operator view. A recorded letter gets a chime, a small Reachy gesture, and a student progress sparkle. A sparkle means recorded, not correct.
-4. Lower the hand out of view briefly between signs; the app waits for a clear view before reading another. No approval is needed in automatic mode. **Require confirmation** restores supervised proposals when needed.
-5. If needed, **Pause reading**, then choose **Last recorded letter** to correct, or **Next empty slot** to add a missed sign. **Undo** removes the last entry. Corrections do not reload the page. Resume when ready.
-6. Once all letters are recorded, point the wand and press **Cast my spell** on the student screen (or the operator’s Cast button). A first incorrect word gets the exact error count and one whole-word retry; a second error ends in review. **End / new round** resets for the next draw.
+## Run the competition
 
-Before participants arrive, test all ten letters with the actual camera. Compare recorded letters and response time against what was signed. Test HEATS success, HEATT → one-error retry, correction/undo, lost internet, and a held hand not being counted twice. Physical camera/audio/gestures and real sign accuracy still require on-site validation.
+1. In **Team setup**, choose and name the teams. **Manage competition** adds teams or resets all scores/timers for a new competition.
+2. Check the live camera. Physical mode must say **Camera: reachy**. Keep one signing hand fully visible.
+3. The student opens the spell chest. Pip introduces the team turn; its **5:30 starts after the introduction and camera readiness**.
+4. Show one letter at a time. Matching readings fill the current slot; nonmatching readings stay on that slot with immediate guidance. Lower the hand briefly between attempts. Unclear images add no letter. There is no whole-word retry limit; keep practising the current letter within the team’s remaining time.
+5. Completing every letter earns **one word point automatically**. The next uncompleted word follows after a brief celebration. The team timer continues; there is no Cast button or timer reset between words. Each configured word scores once per team.
+6. At time-up, the team’s score is final. Completing all ten words also ends its turn. Choose the next team; it receives a fresh 5:30. The student leaderboard retains everyone’s scores, with equal ranks for ties.
 
-## Personality and recovery
+If recognition misreads a student, pause reading and enter what was actually signed in **Current sign / current slot**. To retract a falsely accepted letter, use **Last accepted letter** or **Undo**. Undo during the word-completion celebration also retracts its point. **Require confirmation** enables operator review when needed. **End team turn** finishes early without scoring an incomplete word.
 
-**Pip** is Reachy’s curious apprentice witch’s familiar. With an API key configured, Pip’s lines are composed by the LLM and voiced on demand by OpenAI (`gpt-4o-mini-tts`, `coral`)—no offline voice-pack preparation. This covers the introduction, letter acknowledgements, positioning guidance, whole-word results, and retries. Small listening chimes fill longer detection waits. Guidance uses fresh camera observations, has cooldowns, and is cancelled when the observation or round changes. It never reveals the target sign or judges an individual letter. Exact retry counts remain controlled by the game.
+Scores and the running deadline are saved in ignored `.cache/competition.json`; restarting does not reset the competition or stop its running timer. Use **Reset all scores and timers** for a clean match.
 
-The robot’s sound API needs a short WAV upload, so each live response uses a temporary transport file in ignored `.cache/character/`, deleted after playback. Dialogue generation does not block the web UI. Reading waits briefly for feedback and during playback; detections begun before spoken guidance are discarded. API failures show brief fallback text. Edit `character_prompt.txt` and `VOICE_STYLE` in `character.py` to adjust Pip. `--no-character` restores the prior voice/interaction. The student screen identifies the generated voice.
+## Pip, recognition, and testing
 
-If reading fails, inspect the operator warning and `recognition.log`; correct the connection/key/quota, then Resume. Use Reconnect camera after camera initialization errors. For a busy port, stop the previous app or add `--port 8766`. No automatic fallback to the Mac camera occurs in physical mode.
+Pip uses live LLM dialogue and OpenAI’s conversational voice. Magical themes and recent dialogue vary the brief praise and retry guidance across words. Letter comparison, time, and scores remain deterministic. The recognition VLM receives only fresh hand crops and its permitted alphabet—never the target word or expected letter. The separate coach may receive the required letter after a mismatch, but does not invent finger-position lessons. Edit `character_prompt.txt` to adjust its style. Without an API key, or with `--no-character`, the app uses text and sound effects rather than obsolete scripted speech.
 
-## Version control
+The Wireless preset uses OpenAI vision; `--recognizer local` selects the existing local classifier. Neither has established participant accuracy. OpenAI errors pause reading; camera loss is not treated as a wrong sign. Speech uses temporary WAV uploads required by Reachy’s sound API, deleted locally after playback. Keys, clips, models, and scores are excluded from Git.
 
-Changes are isolated on `feature/magic-student-auto-recognition`. `checkpoint-before-magic-ui` marks the prior version, including the deployment settings present before this change. To try it later, stop the app, ensure `git status` is clean, and run `git switch --detach checkpoint-before-magic-ui`; return with `git switch feature/magic-student-auto-recognition`. Do not overwrite uncommitted teammate work. Models, environments, and API keys are not versioned.
+Before students arrive, test all ten letters on the physical camera. Check a wrong first letter stays at zero progress, correcting it advances one slot, a whole word adds exactly one point, the next word keeps the same timer, and a second team starts at 5:30. Check undo, camera loss, and restart recovery. Logs are in `recognition.log`.
 
-Run checks from the application folder: `.venv_asl/bin/python -m unittest discover -s tests -v` and `node --check web/ui.js`.
+Checks: `.venv_asl/bin/python -m unittest discover -s tests -v` and `node --check web/ui.js`.
+
+Changes are on `feature/magic-student-auto-recognition`. `checkpoint-before-team-rounds` preserves the previous word/retry mode. Stop the app and ensure Git is clean before switching versions. API keys and saved competition data are not part of Git rollback.
