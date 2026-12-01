@@ -5,8 +5,8 @@ import os
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-DEFAULT_MODEL = 'gpt-5.4-2026-03-05'
-DIALOGUE_MODEL = 'gpt-5.4-mini-2026-03-17'
+DEFAULT_MODEL = 'gpt-6-luna'
+DIALOGUE_MODEL = 'gpt-6-luna'
 ALPHABET = list('AEHILMORST')
 PROMPT = '''Identify the static ASL fingerspelling handshape in these consecutive,
 unmirrored camera crops of one held sign. Read the actual fingers and thumb,
@@ -26,7 +26,7 @@ def response_json(content, schema, *, model=DIALOGUE_MODEL, instructions=None, m
                'max_output_tokens': max_output_tokens,
                'text': {'format': {'type': 'json_schema', 'name': 'result',
                                    'strict': True, 'schema': schema}}}
-    if model.startswith('gpt-5.4'):
+    if model.startswith(('gpt-5.4','gpt-6')):
         payload['reasoning'] = {'effort': 'none'}
     if instructions:
         payload['instructions'] = instructions

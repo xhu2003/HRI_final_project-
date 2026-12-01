@@ -109,7 +109,7 @@ class SignspellAdapter:
             clear = clear + 1 if not visible else 0
             if clear and clear_since is None: clear_since = time.monotonic()
             if not clear: clear_since = None
-            if clear >= 3 and time.monotonic()-clear_since >= .25:
+            if clear >= 2 and time.monotonic()-clear_since >= .10:
                 self.recognizer._sequence.clear()
                 return True
         return False

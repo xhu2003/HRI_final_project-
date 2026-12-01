@@ -7,4 +7,6 @@ HANDSHAPE_TIPS = {'A': ('Make a fist with your thumb resting alongside your fing
 def retry_guidance(letter, attempt=1):
     tips = HANDSHAPE_TIPS[letter]
     tip = tips[(max(1, int(attempt))-1) % len(tips)]
-    return f"Let’s try {letter} again. {tip} Rest your hand briefly, then we can try again."
+    openings = ("Let’s tune this spell", "A small adjustment for our spell", "We can work this magic together")
+    opening = openings[(max(1,int(attempt))-1) % len(openings)]
+    return f"{opening}. For {letter}: {tip} Try again when you’re ready."

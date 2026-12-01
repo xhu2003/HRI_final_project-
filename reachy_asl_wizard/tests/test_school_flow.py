@@ -79,12 +79,12 @@ class SchoolFlowTest(unittest.TestCase):
         self.assertIn('New 5-minute session',html)
         self.assertIn('<summary>Settings</summary>',html)
 
-    def test_full_recognizer_keeps_dialogue_on_mini(self):
+    def test_luna_for_recognition_and_dialogue(self):
         import openai_vision
         with patch('openai_vision.response_json',return_value={'letter':'H'}) as api:
             openai_vision.classify([b'one'])
-        self.assertEqual(api.call_args.kwargs['model'],'gpt-5.4-2026-03-05')
-        self.assertEqual(openai_vision.response_json.__kwdefaults__['model'],'gpt-5.4-mini-2026-03-17')
+        self.assertEqual(api.call_args.kwargs['model'],'gpt-6-luna')
+        self.assertEqual(openai_vision.response_json.__kwdefaults__['model'],'gpt-6-luna')
         from session import Session
         s=Session(CONFIG,FakeRobot(),recognizer='openai',recognition_model='test-override')
         self.assertEqual(s.snapshot()['recognition_model'],'test-override')

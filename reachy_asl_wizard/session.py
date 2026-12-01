@@ -35,7 +35,7 @@ class Session:
         self.pending = None
         self.last_detection = None
         self.feedback = 'Open the student screen to draw a spell.'
-        self.caption = 'I’m Pip, your ASL coach. Ready to begin?'
+        self.caption = 'I’m Pip, a wizard with scrambled magic. Will you help me restore it?'
         self.notice = ''
         self.reveal_until = 0
         self.ack_until = 0
@@ -58,14 +58,14 @@ class Session:
         self.events.append({'id': self.event_id, 'name': name, **data})
 
     def offer_coaching(self, issue):
-        if not self.coach or not self.character_enabled:
+        if not self.coach or not self.character_enabled or self.pending:
             return False
         token = self.version
         expected_state = self.game.state
         game_event = issue in ('intro','new_word','success','letter_correct','team_end','timeout','finish','camera_lost') or str(issue).startswith('letter_retry_')
         def valid():
             with self.lock:
-                if not self.character_enabled or self.stop.is_set() or token != self.version or (self.busy and issue in ('recorded','complete')):
+                if self.pending or not self.character_enabled or self.stop.is_set() or token != self.version or (self.busy and issue in ('recorded','complete')):
                     return False
                 if self.game.state != expected_state: return False
                 if not game_event and self.game.state != 'show_letters': return False
@@ -117,7 +117,7 @@ class Session:
         self.game.reset();self.game.start(word,self.competition.deadline)
         self.auto_next_at=None;self.pending=None;self.release=False;self.last_detection=None
         self.automatic=self.source!='manual';self.next_capture=0;self.reveal_until=self.clock()+2
-        self.caption='New word! Show one sign at a time; I’ll help you as we go.'
+        self.caption='Another word to restore my magic. We’ll work through it together.'
         self.feedback='The word is shared on both screens. Only matching letters advance.'
         self.letter_coach_issue=None
         self.effect();self.event('draw')
@@ -172,7 +172,7 @@ class Session:
         elif self.game.state=='review':
             if self.competition.award(self.word_key,self.game.word):
                 self.auto_next_at=self.clock()+6
-                self.caption=self.feedback='Word complete! One point. Point your wand to celebrate!'
+                self.caption=self.feedback='My magic’s returning! One point. Point your wand to celebrate!'
                 self.robot.perform('success',self.game.word)
                 if self.coach and self.character_enabled:self.offer_coaching('success')
                 self.event('success')
@@ -211,9 +211,21 @@ class Session:
                 self.record(self.game.word[len(self.game.letters)],'operator override')
             elif action == 'letter':
                 self.record(data.get('letter', '').strip().upper(), 'manual')
+            elif action == 'confirm_incorrect':
+                if not self.pending or self.pending.get('kind')!='mismatch':
+                    raise ValueError('No suspected mismatch is waiting for review.')
+                self.record(self.pending['letter'],'operator-confirmed mismatch',self.pending['confidence'])
+            elif action == 'rescan':
+                if not self.pending:raise ValueError('No reading is waiting for review.')
+                self.pending=None;self.letter_coach_issue=None;self.coach_wait_until=0
+                self.next_capture=0;self.ack_until=0;self.release=False
+                self.caption='Let’s take another look at that sign.'
+                self.feedback='Reading again. No mistake recorded.'
             elif action == 'accept_letter':
                 if not self.pending:
                     raise ValueError('No letter is waiting for confirmation.')
+                if self.pending.get('kind')=='mismatch':
+                    raise ValueError('Confirm the mismatch explicitly or mark the student’s sign correct.')
                 self.record(self.pending['letter'], self.recognizer, self.pending['confidence'])
             elif action == 'replace':
                 letter=data.get('letter','').strip().upper()
@@ -229,7 +241,7 @@ class Session:
                 self.feedback='Spoken guidance resumed.' if self.character_enabled else 'Spoken guidance paused. Manual correction remains available.'
             elif action == 'toggle_review':
                 self.auto_accept = not self.auto_accept
-                if self.auto_accept and self.pending:
+                if self.auto_accept and self.pending and self.pending.get('kind')!='mismatch':
                     self.record(self.pending['letter'], self.recognizer, self.pending['confidence'])
             elif action == 'reconnect':
                 if not self.adapter_factory or self.reconnecting:
@@ -277,7 +289,7 @@ class Session:
                 raise ValueError('Unknown control.')
             self.notice = ''
             self.requests.append(request_id)
-            if action in ('letter','override_correct','accept_letter','replace','toggle_review') and self.letter_coach_issue:
+            if action in ('letter','override_correct','confirm_incorrect','accept_letter','replace','toggle_review') and self.letter_coach_issue:
                 self.offer_coaching(self.letter_coach_issue)
 
     def snapshot(self, *, student=False):
@@ -331,9 +343,9 @@ class Session:
             if (self.busy or not self.automatic or not self.adapter or not self.adapter.ready
                 or self.game.state != 'show_letters' or self.pending
                 or len(self.game.letters) >= len(self.game.word)
-                or self.clock() < max(self.reveal_until, self.ack_until)
+                or (not self.release and (self.clock() < max(self.reveal_until, self.ack_until)
                 or self.clock() < max(self.next_capture,self.coach_wait_until)
-                or getattr(self.robot, 'is_busy', False)):
+                or getattr(self.robot, 'is_busy', False)))):
                 return
             self.busy = True
             token, adapter, releasing = self.version, self.adapter, self.release
@@ -343,7 +355,7 @@ class Session:
             result = adapter.wait_release() if releasing else adapter.capture_letter(self.game.config['hold_seconds'])
             with self.lock:
                 self.tick()
-                if token != self.version or capture_epoch != self.capture_epoch:
+                if token != self.version or (not releasing and capture_epoch != self.capture_epoch):
                     return
                 if releasing:
                     if result:
@@ -352,12 +364,17 @@ class Session:
                 else:
                     letter, confidence = result
                     if letter:
-                        if self.auto_accept:
+                        expected=self.game.word[len(self.game.letters)]
+                        if self.auto_accept and letter==expected:
                             self.record(letter,self.recognizer,confidence)
                         else:
-                            self.pending={'letter':letter,'confidence':confidence}
-                            self.version+=1
-                            self.feedback='Check this proposal or enter what was actually signed.'
+                            self.pending={'letter':letter,'confidence':confidence,
+                                          'kind':'mismatch' if letter!=expected else 'reading',
+                                          'expected':expected}
+                            self.version+=1;self.letter_coach_issue=None;self.coach_wait_until=0
+                            self.feedback='Check the student’s sign before any corrective feedback.'
+                            self.caption='My spell book needs a quick check. One moment.'
+                            self.event('operator_review')
                     else:
                         self.feedback = 'No clear sign yet. Keep one whole hand visible and hold still.'
                         self.next_capture = self.clock()+1

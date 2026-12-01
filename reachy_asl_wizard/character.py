@@ -16,25 +16,25 @@ from sign_feedback import retry_guidance
 BASE = Path(__file__).parent
 CUES = {
     'intro': ('A team begins a five-minute turn; each completed word earns one point.',
-              'Introduce Pip as Reachy’s ASL coach. Explain five minutes, one sign at a time, lowering the hand between signs, and help until each letter matches. At word completion students can point their wand to celebrate.',
-              'I’m Pip. We have five minutes to try these words together. Show one sign at a time, resting your hand between signs. Each completed word earns a point. You can point your wand to celebrate.', 'welcome'),
-    'new_word': ('A new word starts; the same team timer continues.', 'Invite signing the new word naturally; do not reveal letters.', 'Here’s the next word. Ready when you are.', 'attentive'),
-    'letter_correct': ('The current letter matches its slot.', 'Briefly acknowledge the match and ask to lower the hand; do not name the next letter.', 'Got it. Rest your hand, then continue.', 'voice_only'),
-    'team_end': ('The team turn has finished.', 'Thank the team; the operator records results on a whiteboard. Do not invent scores or winners.', 'That’s our time. Thanks for trying these words together.', 'attentive'),
+              'Introduce Pip as a wizard whose scrambled magic the students can restore. Explain five minutes, one sign at a time, lowering the hand between signs, and help until each letter matches. At word completion students can point their wand to celebrate.',
+              'I’m Pip, a wizard with scrambled magic! Help me restore it by signing words. We have five minutes. Show one sign, then briefly lower your hand. Each word earns a point—point your wand to celebrate!', 'welcome'),
+    'new_word': ('A new word starts; the same team timer continues.', 'Invite signing the new word naturally; do not reveal letters.', 'Another word to restore my magic. Ready?', 'attentive'),
+    'letter_correct': ('The current letter matches its slot.', 'Give varied, warm encouragement as a wizard whose magic is returning. Ask for a brief hand dip; do not name the next letter.', 'Magic restored! Briefly lower your hand, then continue.', 'voice_only'),
+    'team_end': ('The team turn has finished.', 'Thank the team; the operator records results on a whiteboard. Do not invent scores or winners.', 'You helped untangle my magic. Thanks for practising with me!', 'attentive'),
     'no_hand': ('No hand is detected.', 'Ask to bring one signing hand into view.', 'Could you bring your signing hand into the middle of my view?', 'curious'),
     'multiple_hands': ('More than one hand is detected.', 'Ask to keep only one signing hand visible.', 'Let’s try with just your signing hand in view.', 'curious'),
     'too_small': ('The hand occupies too few pixels.', 'Ask to move closer while keeping the whole hand visible.', 'Could you come a little closer, keeping your whole hand in view?', 'curious'),
     'clipped': ('Fingertips touch the camera edge.', 'Ask to center the whole hand.', 'Could you move your hand toward the middle so I can see every fingertip?', 'curious'),
     'moving': ('The hand is moving before a steady hold.', 'Ask to hold the same sign still.', 'Let’s hold that same sign still for a moment.', 'attentive'),
     'unclear': ('The model could not confidently read a visible hand.', 'Ask to separate the hand from the face and keep fingers visible; do not diagnose a wrong shape.', 'Could you hold your hand beside your face so I can see your fingers?', 'curious'),
-    'success': ('All letters matched; one word point was awarded.', 'Celebrate one point and invite pointing the wand. Do not claim to detect a wand.', 'You finished the word. One point. Point your wand to celebrate.', 'voice_only'),
-    'camera_lost': ('Fresh camera video is unavailable; this is a system issue.', 'Ask the operator to reconnect the camera, not the student to change signs.', 'My camera disconnected. Your operator can help reconnect it.', 'voice_only'),
+    'success': ('All letters matched; one word point was awarded.', 'Celebrate one point and invite pointing the wand. Do not claim to detect a wand.', 'My magic’s returning! One point. Point your wand to celebrate!', 'voice_only'),
+    'camera_lost': ('Fresh camera video is unavailable; this is a system issue.', 'Ask the operator to reconnect the camera, not the student to change signs.', 'My wizard eyes disconnected. Your operator can help reconnect my camera.', 'voice_only'),
     'waiting': ('Recognition is still working; no letter has been recorded.', 'Ask to keep the same sign steady. Do not claim a match.', 'I’m checking that sign. Could you hold it steady?', 'voice_only'),
     'recorded': ('One reading was recorded but not checked.', 'Acknowledge recording without grading.', 'Reading recorded. Lower your hand briefly.', 'voice_only'),
 }
 for letter in 'AEHILMORST':
     CUES['letter_retry_'+letter] = (
-        f'The reading did not match the current slot, which needs {letter}; the model may have misread it.',
+        f'The operator confirmed the current sign needs another try; this slot needs {letter}.',
         'Use the supplied reference practice tip; do not invent a diagnosis.',
         retry_guidance(letter), 'curious')
 
@@ -47,7 +47,8 @@ Emotion: Cheerful, supportive, and pleasantly enthusiastic; convey genuine enjoy
 Pronunciation: Clearly articulate letter names and hand-shape terminology with gentle emphasis.
 Personality Affect: Friendly and approachable with a hint of sophistication; speak confidently and reassuringly,
 guiding students through each signing step patiently and warmly.
-Context: You are helping middle school students practise ASL in a game, rather than teaching painting.
+Context: You are Pip, a friendly wizard whose scrambled magic K–12 students restore by practising ASL.
+Keep the warm instructor delivery while playing this cheerful wizard, rather than teaching painting.
 Use a soft conversational volume. Never sound stern, commanding, impatient, rushed, or disappointed.
 Keep pauses natural and brief; celebrate warmly rather than raising your voice."""
 
@@ -76,7 +77,7 @@ def character_line(issue, recent=(), context=None):
         or mentioned-allowed or re.search(forbidden,line,re.I)):
         return fallback
     if letter_feedback and not re.search(r'\b'+issue[-1]+r'\b',line):return fallback
-    if issue=='intro' and not all(term in line.lower() for term in ('pip','sign','hand','point','five')):
+    if issue=='intro' and not all(term in line.lower() for term in ('pip','wizard','magic','sign','hand','point','five')):
         return fallback
     if issue=='success' and 'wand' not in line.lower():return fallback
     if issue=='success' and re.search(r'\b([2-9][0-9]*|two|three|four|five|six|seven|eight|nine|ten)\b',line,re.I):return fallback

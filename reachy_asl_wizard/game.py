@@ -9,7 +9,7 @@ class Game:
     def reset(self):
         self.state='ready';self.word=self.config.get('default_word',next(iter(self.config['word_bank'])))
         self.letters=[];self.started=None;self.deadline=None;self.error_count=0;self.last_attempt=None
-        self.message='Choose a team, then open the spell chest to start its adventure.'
+        self.message='Open the spell chest to help restore Pip’s magic.'
         self.effect='idle'
 
     def remaining(self):
@@ -44,7 +44,9 @@ class Game:
         if len(self.letters)==len(self.word):
             self.state='review';self.effect='success';self.message='Word complete! One point for your team.'
         else:
-            self.effect='letter_correct';self.message=f'{letter} matches! Lower your hand briefly, then show the next sign.'
+            self.effect='letter_correct'
+            praise=('That helped my magic!', 'A spell piece restored!', 'My magic is returning!')[position % 3]
+            self.message=praise+' Briefly lower your hand, then continue.'
         return True
 
     def uncertain_letter(self):
