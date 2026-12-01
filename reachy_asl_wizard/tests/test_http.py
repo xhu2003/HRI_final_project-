@@ -1,11 +1,14 @@
 import json
 import threading
 import unittest
+from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from test_session import CONFIG, FakeRobot
 from app import make_server
 from session import Session
+
+CONFIG_FILE = json.loads((Path(__file__).parents[1]/'config.json').read_text())
 
 
 class HttpTest(unittest.TestCase):
@@ -27,6 +30,34 @@ class HttpTest(unittest.TestCase):
         request = Request(self.base+path, data=json.dumps(data).encode(), headers={
             'Content-Type':'application/json', **({'Origin':origin} if origin else {})})
         with urlopen(request) as reply: return json.load(reply)
+
+    def test_student_page_assets_and_a_charm_for_every_word(self):
+        page = self.get('/student')[0]
+        for path in ('/student.css', '/lettering.js', '/charms.js'):
+            self.assertIn(path.encode(), page)
+            self.assertTrue(self.get(path)[0])
+        script = self.get('/charms.js')[0].decode()
+        for word in CONFIG_FILE['word_bank']:
+            self.assertIn(f"'{word}'", script)
+            body, headers = self.get(f'/charms/{word.lower()}.webp')
+            self.assertEqual(body[8:12], b'WEBP')
+            self.assertEqual(headers['Content-Type'], 'image/webp')
+        for path in ('/charms/HEATS.webp', '/charms/../app.webp', '/charms/nothing.webp'):
+            with self.assertRaises(HTTPError) as caught: self.get(path)
+            self.assertEqual(caught.exception.code, 404)
+
+    def test_lettering_covers_every_word(self):
+        source = (Path(__file__).parents[1]/'web/lettering.js').read_text()
+        for letter in set(''.join(CONFIG_FILE['word_bank']) + 'LOSTMAGICALLHOME'):
+            self.assertIn(f"\n  {letter}:{{w:", source)
+
+    def test_handshape_cards_are_served_for_letters_only(self):
+        body, headers = self.get('/signs/A.png')
+        self.assertTrue(body.startswith(b'\x89PNG'))
+        self.assertEqual(headers['Content-Type'], 'image/png')
+        for path in ('/signs/a.png', '/signs/AB.png', '/signs/../app.py', '/signs/Z.png'):
+            with self.assertRaises(HTTPError) as caught: self.get(path)
+            self.assertEqual(caught.exception.code, 404)
 
     def test_two_views_one_draw_and_duplicate_retry(self):
         for path in ('/', '/student', '/ui.css', '/ui.js'):

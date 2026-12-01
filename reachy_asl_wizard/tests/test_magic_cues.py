@@ -55,11 +55,16 @@ class MagicCueTest(unittest.TestCase):
         with patch('robot.make_sounds'),patch.object(Robot,'_prepare_dialogue'),patch('robot.threading.Thread.start'):
             robot=Robot(enabled=False,transport='rest',audio_output='laptop')
         robot.enabled=True
+        robot.cut.wait=lambda timeout=None:False
         def play(command,**kwargs):
             self.assertEqual(Path(command[-1]).name,'magic_wand.wav')
-            audio_started.set();release.wait(2)
+            audio_started.set()
+            player=__import__('unittest').mock.MagicMock()
+            player.wait.side_effect=lambda:release.wait(2) and 0
+            player.poll.return_value=None
+            return player
         def move(*args,**kwargs):movement.set();return __import__('unittest').mock.MagicMock()
-        with patch('robot.shutil.which',return_value='/usr/bin/afplay'),patch('robot.subprocess.run',side_effect=play),patch('robot.urlopen',side_effect=move),patch('robot.time.sleep'):
+        with patch('robot.shutil.which',return_value='/usr/bin/afplay'),patch('robot.subprocess.Popen',side_effect=play),patch('robot.urlopen',side_effect=move),patch('robot.time.sleep'):
             worker=threading.Thread(target=robot._worker,daemon=True);worker.start()
             try:
                 robot.perform('cast','HEATS')

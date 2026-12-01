@@ -18,7 +18,8 @@ BASE = Path(__file__).parent
 def make_server(session, port):
     assets = {'/': ('operator.html', 'text/html'), '/operator': ('operator.html', 'text/html'),
               '/student': ('student.html', 'text/html'), '/ui.css': ('ui.css', 'text/css'),
-              '/ui.js': ('ui.js', 'text/javascript')}
+              '/ui.js': ('ui.js', 'text/javascript'), '/student.css': ('student.css', 'text/css'),
+              '/lettering.js': ('lettering.js', 'text/javascript'), '/charms.js': ('charms.js', 'text/javascript')}
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -48,6 +49,12 @@ def make_server(session, port):
             magic_sounds={'/sounds/letter.wav':'magic_letter.wav','/sounds/wand.wav':'magic_wand.wav','/sounds/intro.wav':'magic_intro.wav'}
             if path in magic_sounds:
                 return self.reply((BASE/'sounds'/magic_sounds[path]).read_bytes(),'audio/wav')
+            sign = path[len('/signs/'):-len('.png')] if path.startswith('/signs/') and path.endswith('.png') else ''
+            if len(sign) == 1 and sign.isascii() and sign.isupper() and (BASE/'web'/'signs'/f'{sign}.png').exists():
+                return self.reply((BASE/'web'/'signs'/f'{sign}.png').read_bytes(), 'image/png')
+            charm = path[len('/charms/'):-len('.webp')] if path.startswith('/charms/') and path.endswith('.webp') else ''
+            if charm.isascii() and charm.isalpha() and charm.islower() and (BASE/'web'/'charms'/f'{charm}.webp').exists():
+                return self.reply((BASE/'web'/'charms'/f'{charm}.webp').read_bytes(), 'image/webp')
             if path in assets:
                 name, kind = assets[path]
                 return self.reply((BASE / 'web' / name).read_bytes(), kind)
@@ -71,7 +78,13 @@ def make_server(session, port):
             except (ValueError, KeyError, TypeError) as exc:
                 self.reply({'error': str(exc)}, status=409)
 
-    return ThreadingHTTPServer(('127.0.0.1', port), Handler)
+    class Server(ThreadingHTTPServer):
+        # The default backlog of 5 resets connections when the operator page
+        # loads several handshape images alongside its polling requests.
+        request_queue_size = 64
+        daemon_threads = True
+
+    return Server(('127.0.0.1', port), Handler)
 
 
 def main():

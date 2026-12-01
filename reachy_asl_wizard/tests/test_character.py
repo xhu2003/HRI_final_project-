@@ -155,7 +155,8 @@ class CharacterTest(unittest.TestCase):
             with wave.open(str(path),'wb') as audio:
                 audio.setnchannels(1);audio.setsampwidth(2);audio.setframerate(24000)
                 audio.writeframes(b'\0\0'*2400)
-            with patch('robot.make_sounds'),patch('robot.shutil.which',return_value='/usr/bin/afplay'),patch('robot.subprocess.run') as playback:
+            with patch('robot.make_sounds'),patch('robot.shutil.which',return_value='/usr/bin/afplay'),patch('robot.subprocess.Popen') as playback:
+                playback.return_value.wait.return_value=0
                 speaker=presentation.Robot(enabled=False,config=config)
                 try:
                     speaker.speak(path,'voice_only',lambda:True)
@@ -178,8 +179,9 @@ class CharacterTest(unittest.TestCase):
             path=speech_clip('We can try this together.',Path(folder))
             payload=json.loads(request.call_args.args[0].data)
             self.assertEqual(payload['voice'],'marin')
-            self.assertEqual(payload['speed'],0.9)
-            self.assertIn('friendly art instructor',payload['instructions'])
+            self.assertEqual(payload['speed'],1.0)
+            self.assertIn('animated cartoon wizard',payload['instructions'])
+            self.assertIn('Never frightening',payload['instructions'])
             with wave.open(str(path)) as audio:
                 self.assertEqual(audio.getnframes()/audio.getframerate(),1)
 

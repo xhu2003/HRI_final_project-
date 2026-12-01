@@ -110,6 +110,7 @@ class CompetitionTest(unittest.TestCase):
             action('cast_spell')
             self.now+=7;session.tick()
         self.assertEqual(session.competition.snapshot()['score'],len(CONFIG['word_bank']))
+        self.assertEqual(sorted(session.competition.snapshot()['found']),sorted(CONFIG['word_bank']))
         self.assertTrue(session.competition.active['finished'])
 
     def test_coaching_ignores_removed_theme_and_untrusted_context(self):

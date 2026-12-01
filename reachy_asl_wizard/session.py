@@ -116,7 +116,6 @@ class Session:
             self.finish_team();return
         word=word or random.choice(available)
         if word not in available:raise ValueError('That word has already scored for this team.')
-        if hasattr(self.robot,'set_idle'):self.robot.set_idle(False)
         self.version+=1;self.round_id+=1;self.word_key=uuid.uuid4().hex
         self.game.reset();self.game.start(word,self.competition.deadline)
         self.auto_next_at=None;self.awaiting_wand=False;self.pending=None;self.release=False;self.last_detection=None
@@ -129,9 +128,22 @@ class Session:
     def finish_team(self):
         self.competition.finish();self.auto_next_at=None;self.awaiting_wand=False;self.pending=None;self.automatic=False
         self.game.state='review';self.game.effect='timeout';self.version+=1
-        self.caption=f"{self.competition.active['name']} completed {len(self.competition.active['words'])} words!"
+        self.caption='Session complete!'
         self.feedback='Team turn complete. Select the next team in Team setup.'
         self.offer_coaching('team_end');self.event('team_finished')
+
+    def end_session(self):
+        """Operator ends everything at once: no closing line, straight back to the start."""
+        self.version+=1;self.round_id+=1  # Invalidates queued or still-generating speech.
+        if hasattr(self.robot,'interrupt'):self.robot.interrupt()
+        self.competition.reset();self.game.reset()
+        self.pending=None;self.release=False;self.auto_next_at=None;self.awaiting_wand=False
+        self.last_detection=None;self.letter_coach_issue=None
+        self.coach_wait_until=self.reveal_until=self.ack_until=self.next_capture=0
+        self.automatic=self.source!='manual';self.notice=''
+        self.feedback='Open the student screen to draw a spell.'
+        self.caption='I’m Pip, a wizard with scrambled magic. Will you help me restore it?'
+        self.event('reset')
 
     def tick(self):
         if (self.adapter and not self.adapter.ready and self.automatic
@@ -142,7 +154,7 @@ class Session:
         if self.competition.tick():
             self.auto_next_at=None;self.awaiting_wand=False;self.pending=None;self.automatic=False
             self.game.state='review';self.game.effect='timeout';self.version+=1
-            self.caption=f"Time is up! {self.competition.active['name']}: {len(self.competition.active['words'])} completed words."
+            self.caption='Time is up!'
             self.feedback='Team turn finished. Select the next team.'
             self.offer_coaching('team_end');self.event('team_finished')
             return
@@ -291,11 +303,11 @@ class Session:
                 if self.game.state!='ready':raise ValueError('Rename the team before opening the chest.')
                 self.competition.rename(data.get('name',''))
             elif action=='add_team':self.competition.add(data.get('name',''))
-            elif action=='end_team':self.finish_team()
+            elif action=='end_team':self.end_session()
             elif action=='reset_match':
                 self.competition.reset();self.game.reset();self.pending=None;self.release=False
                 self.auto_next_at=None;self.awaiting_wand=False;self.last_detection=None;self.coach_wait_until=0
-                self.caption='Choose the first team to begin a new match.'
+                self.caption='I’m Pip, a wizard with scrambled magic. Will you help me restore it?'
                 self.feedback='All team scores and timers reset.';self.event('reset')
             else:
                 raise ValueError('Unknown control.')
@@ -415,7 +427,7 @@ class Session:
             with self.lock:
                 self.tick()
                 if hasattr(self.robot,'set_idle'):
-                    self.robot.set_idle(self.game.state=='ready' or self.competition.active['finished'])
+                    self.robot.set_idle(True)  # Idle antenna sway never stops; gestures pre-empt it.
                 if (not self.coach or not self.automatic or not self.adapter or not self.adapter.ready
                     or self.game.state!='show_letters' or self.pending or self.release
                     or len(self.game.letters)>=len(self.game.word)

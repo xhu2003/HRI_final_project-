@@ -82,6 +82,7 @@ class Competition:
         scores=[len(team['words']) for team in rows]
         return {'active_id':self.active_id,'name':self.active['name'],'remaining':self.remaining(),
                 'started':self.active['started'],'finished':self.active['finished'],'score':len(self.active['words']),
+                'found':list(self.active['words'].values()),
                 'leaderboard':[{'id':team['id'],'name':team['name'],'score':len(team['words']),
                                 'rank':1+sum(score>len(team['words']) for score in scores),
                                 'finished':team['finished'],'started':team['started'],
