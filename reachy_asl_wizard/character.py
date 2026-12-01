@@ -11,54 +11,48 @@ import wave
 import uuid
 from urllib.request import Request, urlopen
 from openai_vision import response_json
+from sign_feedback import retry_guidance
 
 BASE = Path(__file__).parent
 CUES = {
-    'intro': ('A team is beginning its five-minute turn; every completed word earns one point.',
-              'Introduce Pip, Reachy’s apprentice familiar. Explain five minutes, one sign at a time, lowering the hand between signs, and help until each letter matches. Completed words earn a point. No wand or cast button is needed.',
-              'I’m Pip, Reachy’s apprentice familiar! You have five minutes to collect word spells. Show one sign at a time and lower your hand between signs. Every completed word earns a point!', 'welcome'),
-    'new_word': ('The same team has a new word; its original turn timer continues.', 'Briefly welcome the new word using the round theme. Do not read a letter or add rules.', 'A fresh spell! Let’s catch those sparks.', 'attentive'),
-    'letter_correct': ('The game confirmed the current letter matches its slot.', 'Give brief varied praise, then invite lowering the hand. Do not reveal the next letter.', 'Spark caught! Lower your hand for the next.', 'voice_only'),
-    'team_end': ('The team turn has finished. The leaderboard contains the actual scores.', 'Thank the team and invite looking at the leaderboard. Never invent a score or a winner.', 'Your magic adventure is complete! Let’s see the leaderboard.', 'attentive'),
-    'no_hand': ('No single hand is detected.', 'Ask to bring one signing hand into the camera view.',
-                'My little eyes lost your hand. Bring one signing hand into view.', 'curious'),
-    'multiple_hands': ('More than one hand is visible.', 'Ask to show just one signing hand.',
-                       'One hand at a time, spell maker. Keep your other hand out of view.', 'curious'),
-    'too_small': ('The detected hand occupies too few pixels.', 'Ask to move the hand a little closer.',
-                  'Come a little closer so I can see your whole hand clearly.', 'curious'),
-    'clipped': ('Some detected fingertips touch the camera edge.', 'Ask to move the whole hand toward the middle of the view.',
-                'Your fingertips slipped outside my view. Bring your whole hand toward the middle.', 'curious'),
-    'moving': ('The hand landmarks keep moving before a steady hold.', 'Ask to hold the same sign still for a moment.',
-               'Freeze that little spell for a moment. Hold your hand steady for me.', 'attentive'),
-    'unclear': ('A whole hand was visible, but the image model abstained.', 'Ask to show the same sign again with the whole hand visible.',
-                'I could not read that shape yet. Show the same sign again, with your whole hand visible.', 'curious'),
-    'success': ('All letters matched and the game awarded one completed-word point.', 'Celebrate one point in at most eight words. The next word follows automatically; do not ask for casting.', 'Spell sealed! One point for your team!', 'success'),
-    'camera_lost': ('The camera stopped supplying fresh video. This is a system issue, not a student error.', 'Briefly say your camera needs reconnecting and ask the guide for help. Do not ask the student to change their sign.',
-                    'My camera lost the view. Your guide can help reconnect me.', 'voice_only'),
-    'waiting': ('One hand is visible and the recognizer is still working; no letter has been recorded.', 'Briefly say you are looking closely and ask to keep the same hand steady. Do not claim recognition.',
-                'I’m looking closely at your little spell. Keep that hand steady for a moment.', 'voice_only'),
-    'recorded': ('The game recorded one letter; correctness has not been checked.', 'Acknowledge recording, then ask to lower the hand briefly.',
-                 'A spark collected! Lower your hand briefly before the next sign.', 'voice_only'),
+    'intro': ('A team begins a five-minute turn; each completed word earns one point.',
+              'Introduce Pip as Reachy’s ASL coach. Explain five minutes, one sign at a time, lowering the hand between signs, and help until each letter matches. At word completion students can point their wand to celebrate.',
+              'I’m Pip, your ASL coach! You have five minutes. Show one sign at a time and lower your hand between signs. Each completed word earns one point. Then point your wand to celebrate!', 'welcome'),
+    'new_word': ('A new word starts; the same team timer continues.', 'Invite signing the new word naturally; do not reveal letters.', 'Next word! Ready when you are.', 'attentive'),
+    'letter_correct': ('The current letter matches its slot.', 'Briefly acknowledge the match and ask to lower the hand; do not name the next letter.', 'Got it! Lower your hand, then continue.', 'voice_only'),
+    'team_end': ('The team turn has finished.', 'Thank the team; the operator records results on a whiteboard. Do not invent scores or winners.', 'Time’s up. Thanks, team! Check the whiteboard for results.', 'attentive'),
+    'no_hand': ('No hand is detected.', 'Ask to bring one signing hand into view.', 'Bring one signing hand into the middle of the camera view.', 'curious'),
+    'multiple_hands': ('More than one hand is detected.', 'Ask to keep only one signing hand visible.', 'Keep just your signing hand in view; lower your other hand.', 'curious'),
+    'too_small': ('The hand occupies too few pixels.', 'Ask to move closer while keeping the whole hand visible.', 'Move your hand closer to the camera, keeping all your fingers visible.', 'curious'),
+    'clipped': ('Fingertips touch the camera edge.', 'Ask to center the whole hand.', 'Move your hand toward the middle so every fingertip stays in view.', 'curious'),
+    'moving': ('The hand is moving before a steady hold.', 'Ask to hold the same sign still.', 'Keep the same hand shape and hold it still for a moment.', 'attentive'),
+    'unclear': ('The model could not confidently read a visible hand.', 'Ask to separate the hand from the face and keep fingers visible; do not diagnose a wrong shape.', 'Move your hand away from your face so your fingers are easier to see.', 'curious'),
+    'success': ('All letters matched; one word point was awarded.', 'Celebrate one point and invite pointing the wand. Do not claim to detect a wand.', 'Word complete! One point. Point your wand to celebrate!', 'voice_only'),
+    'camera_lost': ('Fresh camera video is unavailable; this is a system issue.', 'Ask the operator to reconnect the camera, not the student to change signs.', 'My camera disconnected. Your operator can help reconnect it.', 'voice_only'),
+    'waiting': ('Recognition is still working; no letter has been recorded.', 'Ask to keep the same sign steady. Do not claim a match.', 'I’m checking that sign. Keep your hand steady.', 'voice_only'),
+    'recorded': ('One reading was recorded but not checked.', 'Acknowledge recording without grading.', 'Reading recorded. Lower your hand briefly.', 'voice_only'),
 }
 for letter in 'AEHILMORST':
     CUES['letter_retry_'+letter] = (
-        f'The latest recognized letter did not match the current slot, which needs {letter}. The recognizer may have misread the hand.',
-        f'Kindly ask for the same slot again, optionally naming {letter}. Own the possibility of a misread. Use a playful fresh phrase, not criticism. Do not invent finger-position instructions or move to the next slot.',
-        f'I couldn’t match that to {letter} yet. Lower your hand, then let’s try {letter} again.', 'curious')
+        f'The reading did not match the current slot, which needs {letter}; the model may have misread it.',
+        'Use the supplied reference practice tip; do not invent a diagnosis.',
+        retry_guidance(letter), 'curious')
 
-VOICE_STYLE = ('Warm, curious, playful witch familiar. Natural conversational English. '
-               'Clear and supportive; gentle energy, no exaggerated character voice. '
-               'Speak briefly at a natural pace.')
+VOICE_STYLE = ('Friendly, confident ASL coach speaking to middle school students. '
+               'Natural conversational English, clear and encouraging. '
+               'No baby talk, singsong delivery, fairy nicknames, or exaggerated fantasy voice. '
+               'Speak briefly at a relaxed, lively pace.')
 
 
 def character_line(issue, recent=(), context=None):
     fact, instruction, fallback, _ = CUES[issue]
     context=context or {}
-    theme=context.get('round_theme','moonlight')
-    if theme not in ('moonlight','bubbling potions','fireflies','enchanted forest','stardust'):theme='moonlight'
+    if issue.startswith('letter_retry_'):
+        # Factual hand-shape instructions are grounded in the reference, not invented by an LLM.
+        return retry_guidance(issue[-1], context.get('attempt',1))
     result = response_json([{'type':'input_text','text':json.dumps({
         'observation':fact, 'permitted_instruction':instruction,
-        'recent_lines':list(recent)[-3:], 'round_theme':theme})}], {
+        'recent_lines':list(recent)[-3:]})}], {
         'type':'object', 'properties':{'line':{'type':'string'}},
         'required':['line'], 'additionalProperties':False},
         instructions=(BASE/'character_prompt.txt').read_text(), timeout=4)
@@ -67,14 +61,16 @@ def character_line(issue, recent=(), context=None):
     letter_feedback=issue.startswith('letter_retry_')
     allowed={issue[-1]} if letter_feedback else set()
     mentioned=set(re.findall(r'\b[A-HJ-Z]\b',line))
-    maximum=40 if issue=='intro' else 8 if issue in ('new_word','letter_correct','success') else 18
-    forbidden=r'\b(next letter is|answer is|cast|wand|whole word again)\b'
+    maximum=40 if issue=='intro' else 12 if issue=='success' else 8 if issue in ('new_word','letter_correct') else 18
+    forbidden=r'\b(next letter is|answer is|cast|whole word again|firefl(?:y|ies)|moonlight|little eyes|spell maker|spark)\b'
+    if issue not in ('intro','success') and re.search(r'\bwand\b',line,re.I):return fallback
     if (not 1<=len(line.split())<=maximum or '\n' in line
         or mentioned-allowed or re.search(forbidden,line,re.I)):
         return fallback
     if letter_feedback and not re.search(r'\b'+issue[-1]+r'\b',line):return fallback
     if issue=='intro' and not all(term in line.lower() for term in ('pip','sign','hand','point','five')):
         return fallback
+    if issue=='success' and 'wand' not in line.lower():return fallback
     if issue=='success' and re.search(r'\b([2-9][0-9]*|two|three|four|five|six|seven|eight|nine|ten)\b',line,re.I):return fallback
     if issue=='team_end' and re.search(r'\b(won|winner|wins|first place)\b',line,re.I):return fallback
     if issue not in ('letter_correct','success') and re.search(r'\b(correct|incorrect|perfect|wrong)\b',line,re.I):
@@ -157,7 +153,7 @@ class CharacterCoach:
             try:
                 if not valid(): continue
                 self.status = 'Preparing Pip’s live response'
-                line = CUES[issue][2]
+                line = retry_guidance(issue[-1], (context or {}).get('attempt',1)) if issue.startswith('letter_retry_') else CUES[issue][2]
                 if self.use_llm and self.clock() >= self.backoff_until:
                     try: line = character_line(issue,self.recent,context)
                     except Exception:

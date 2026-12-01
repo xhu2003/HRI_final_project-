@@ -12,12 +12,6 @@ function slots(id,count,total,letters=''){
  el.dataset.signature=signature;el.replaceChildren();
  for(let i=0;i<total;i++){const slot=document.createElement('span');slot.className='slot'+(i<count?' filled':i===count?' current':'');slot.textContent=i<count?(student?'✦':letters[i]):'·';el.append(slot);}
 }
-function leaderboard(team){
- const el=$('leaderboard');if(!el)return;
- const signature=JSON.stringify(team.leaderboard);if(el.dataset.signature===signature)return;
- el.dataset.signature=signature;el.replaceChildren();
- for(const row of team.leaderboard){const li=document.createElement('li');li.className=row.active?'active':'';for(const [label,cls] of [[`#${row.rank}`,'rank'],[row.name,'name'],[row.score,'score']]){const span=document.createElement('span');span.className=cls;span.textContent=label;li.append(span);}li.setAttribute('aria-label',`${row.name}: ${row.score} completed ${row.score===1?'word':'words'}${row.active?', current team':''}`);el.append(li);}
-}
 function chime(kind){
  if(!soundEnabled||!audio)return;
  const notes=kind==='success'?[523,659,784,1046]:kind==='draw'?[440,659,880]:kind==='letter_retry'?[392,440]:[740,988];
@@ -32,13 +26,13 @@ function render(s){
  if(student){
   const ready=s.state==='ready'&&!team.finished,revealing=s.phase==='revealing';
   const stage=document.querySelector('.student-stage');stage.classList.toggle('revealing',revealing);stage.classList.toggle('team-finished',team.finished);stage.classList.toggle('active-spell',!ready&&!revealing&&!team.finished);
-  text('student-team',team.name);text('student-timer',timer(team.remaining));text('student-score',team.score);text('student-score-unit',team.score===1?'completed word':'completed words');leaderboard(team);
+  text('student-team',team.name);text('student-timer',timer(team.remaining));text('student-score',team.score);text('student-score-unit',team.score===1?'completed word':'completed words');
   show('draw',ready||revealing);$('draw').disabled=!ready||sending;$('draw').classList.toggle('open',revealing);
   show('reveal',!ready&&!revealing&&!team.finished);text('spell-word',s.word);
-  text('student-title',team.finished?`${team.name} collected ${team.score} word ${team.score===1?'spell':'spells'}!`:ready?`${team.name}, ready for your adventure?`:revealing?'A spell is on its way…':s.phase==='word_complete'?'A word spell collected!':'Catch each letter’s magic');
+  text('student-title',team.finished?`${team.name}, your turn is complete!`:ready?`${team.name}, ready for your adventure?`:revealing?'Your word is on its way…':s.phase==='word_complete'?'Word complete! Point your wand!':'Show one letter at a time');
   text('caption',s.caption);slots('student-progress',s.count,s.total);
   const retry=s.last_attempt&&!s.last_attempt.correct;
-  const instruction={speaking:'Listen to Pip, then keep making magic.',thinking:'Pip is preparing a little guidance.',ready:'Tap the chest. Your 5:00 starts after the introduction.',revealing:'Your next word is arriving.',watching:`${retry?'Same slot, another try. ':''}Show letter ${s.count+1} of ${s.total}. Hold it steady.`,lower_hand:retry?'Same letter again: lower your hand, then show that sign once more.':'That letter matches! Lower your hand, then show the next sign.',acknowledging:retry?'Let’s try this letter again.':'A matching spark collected.',confirm:'One moment while we check the reading.',connecting:'Your guide is connecting Reachy’s camera.',paused:'One moment—your guide will help.',word_complete:'One point! The next word follows automatically.',team_finished:'Look at the leaderboard! Your guide will choose the next team.'};
+  const instruction={speaking:'Listen to Pip, then try your sign.',thinking:'Pip is preparing guidance.',ready:'Tap the chest. Your 5:00 starts after the introduction.',revealing:'Your next word is arriving.',watching:`${retry?'Same slot, another try. ':''}Show letter ${s.count+1} of ${s.total}. Hold it steady.`,lower_hand:retry?'Same letter again: lower your hand, then show that sign once more.':'That letter matches! Lower your hand, then show the next sign.',acknowledging:retry?'Let’s try this letter again.':'That letter matches.',confirm:'One moment while we check the reading.',connecting:'Your guide is connecting Reachy’s camera.',paused:'One moment—your guide will help.',word_complete:'Word complete! Point your wand to celebrate. The next word follows automatically.',team_finished:'Check the whiteboard for results. Your operator will choose the next team.'};
   text('student-instruction',instruction[s.phase]||phaseText[s.phase]);
   if(lastEvent!==null&&s.event_id>lastEvent){const events=s.events.filter(e=>e.id>lastEvent);const event=events.findLast(e=>['letter','draw','success','letter_retry'].includes(e.name));if(event){chime(event.name);stage.classList.remove('ack','celebrate');if(['letter','success'].includes(event.name)){void stage.offsetWidth;stage.classList.add(event.name==='success'?'celebrate':'ack');}}}
   lastEvent=s.event_id;
@@ -57,6 +51,7 @@ function render(s){
   show('review-controls',Boolean(s.pending));text('proposal',s.pending?`Read ${s.pending.letter}. Accept what was actually signed; the game checks the slot.`:'');
   show('correction-controls',active||s.phase==='word_complete');show('start-team',s.state==='ready'&&!team.finished);show('end-team',team.started&&!team.finished);show('reconnect',s.source!=='manual'&&(!s.camera_ready||Boolean(s.notice)));
   text('pause',s.automatic?'Pause reading':'Resume reading');text('deployment',s.deployment);text('source',s.source);text('audio',s.audio==='robot'?'Reachy speaker':'Computer speakers');text('mode-description',s.auto_accept?'Automatic checking. Only matching readings advance the slot.':'Operator checks readings before the game compares them.');text('review-toggle',s.auto_accept?'Require confirmation':'Use automatic checking');
+  text('feedback-toggle',s.feedback_enabled===false?'Resume spoken feedback':'Pause spoken feedback');
   text('coach-line',s.coach_line||'Pip responds to each letter and helps with positioning.');text('coach-status',(s.coach_status||'Character off')+(s.observation?' · observed: '+s.observation.replaceAll('_',' '):''));
   if(s.notice)error(s.notice);
  }

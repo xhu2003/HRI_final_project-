@@ -6,6 +6,7 @@ import uuid
 from competition import Competition
 from collections import deque
 from game import Game
+from sign_feedback import retry_guidance
 
 
 class Session:
@@ -20,7 +21,6 @@ class Session:
         self.competition = competition or Competition(config["round_seconds"],clock=clock)
         self.word_key = None
         self.auto_next_at = None
-        self.round_theme = "moonlight"
         self.letter_coach_issue = None
         self.lock = threading.RLock()
         self.stop = threading.Event()
@@ -33,7 +33,7 @@ class Session:
         self.pending = None
         self.last_detection = None
         self.feedback = 'Open the student screen to draw a spell.'
-        self.caption = 'I’m Pip, Reachy’s apprentice familiar. Shall we bring a little magic back?'
+        self.caption = 'I’m Pip, your ASL coach. Ready to begin?'
         self.notice = ''
         self.reveal_until = 0
         self.ack_until = 0
@@ -63,7 +63,7 @@ class Session:
         game_event = issue in ('intro','new_word','success','letter_correct','team_end','timeout','finish','camera_lost') or str(issue).startswith('letter_retry_')
         def valid():
             with self.lock:
-                if self.stop.is_set() or token != self.version or (self.busy and issue in ('recorded','complete')):
+                if not self.character_enabled or self.stop.is_set() or token != self.version or (self.busy and issue in ('recorded','complete')):
                     return False
                 if self.game.state != expected_state: return False
                 if not game_event and self.game.state != 'show_letters': return False
@@ -91,7 +91,7 @@ class Session:
                 self.last_coach_line = line
                 self.robot.speak(path,'voice_only' if self.busy else gesture,valid,started)
         if not valid(): return False
-        accepted = self.coach.request(issue,valid,deliver,context={'round_theme':self.round_theme,'round_number':self.round_id})
+        accepted = self.coach.request(issue,valid,deliver,context={'attempt':self.game.error_count,'round_number':self.round_id})
         if accepted:
             self.coach_wait_until = self.clock()+(10 if game_event else 3.5)
         return accepted
@@ -112,11 +112,10 @@ class Session:
         word=word or random.choice(available)
         if word not in available:raise ValueError('That word has already scored for this team.')
         self.version+=1;self.round_id+=1;self.word_key=uuid.uuid4().hex
-        self.round_theme=['moonlight','bubbling potions','fireflies','enchanted forest','stardust'][((self.round_id-1)%5)]
         self.game.reset();self.game.start(word,self.competition.deadline)
         self.auto_next_at=None;self.pending=None;self.release=False;self.last_detection=None
         self.automatic=self.source!='manual';self.next_capture=0;self.reveal_until=self.clock()+2
-        self.caption='A new spell! Show one sign at a time; I’ll help you as we go.'
+        self.caption='New word! Show one sign at a time; I’ll help you as we go.'
         self.feedback='The word is shared on both screens. Only matching letters advance.'
         self.letter_coach_issue=None
         self.effect();self.event('draw')
@@ -166,10 +165,15 @@ class Session:
         self.feedback=self.caption=self.game.message
         if not accepted:
             self.letter_coach_issue='letter_retry_'+self.game.last_attempt['expected']
+            self.feedback=self.caption=retry_guidance(self.game.last_attempt['expected'],self.game.error_count)
             self.robot.perform('letter_retry');self.event('letter_retry',position=len(self.game.letters))
         elif self.game.state=='review':
             if self.competition.award(self.word_key,self.game.word):
-                self.auto_next_at=self.clock()+2;self.effect();self.event('success')
+                self.auto_next_at=self.clock()+6
+                self.caption=self.feedback='Word complete! One point. Point your wand to celebrate!'
+                self.robot.perform('success',self.game.word)
+                if self.coach and self.character_enabled:self.offer_coaching('success')
+                self.event('success')
             else:self.finish_team()
             self.letter_coach_issue=None
         else:
@@ -213,6 +217,10 @@ class Session:
             elif action == 'toggle_auto':
                 self.automatic = not self.automatic
                 self.feedback = 'Reading resumed.' if self.automatic else 'Reading paused. You can correct the sequence.'
+            elif action == 'toggle_feedback':
+                self.character_enabled=not self.character_enabled
+                self.coach_wait_until=0
+                self.feedback='Spoken guidance resumed.' if self.character_enabled else 'Spoken guidance paused. Manual correction remains available.'
             elif action == 'toggle_review':
                 self.auto_accept = not self.auto_accept
                 if self.auto_accept and self.pending:
@@ -246,7 +254,7 @@ class Session:
                 if self.game.state!='ready' and not self.competition.active['finished']:raise ValueError('End this team’s turn before switching.')
                 self.competition.select(data.get('team_id'))
                 self.game.reset();self.pending=None;self.release=False;self.auto_next_at=None
-                self.caption='Your team’s magic adventure is ready. Open the chest when everyone is ready.'
+                self.caption='Your team is ready. Open the chest when everyone is ready.'
                 self.feedback='Team selected. The timer starts after Pip’s introduction.'
                 self.last_detection=None;self.coach_wait_until=0;self.event('team_selected')
             elif action=='rename_team':
@@ -257,7 +265,7 @@ class Session:
             elif action=='reset_match':
                 self.competition.reset();self.game.reset();self.pending=None;self.release=False
                 self.auto_next_at=None;self.last_detection=None;self.coach_wait_until=0
-                self.caption='Fresh scoreboards, fresh magic! Choose the first team.'
+                self.caption='Choose the first team to begin a new match.'
                 self.feedback='All team scores and timers reset.';self.event('reset')
             else:
                 raise ValueError('Unknown control.')
@@ -291,13 +299,13 @@ class Session:
             result = {'version': self.version, 'round_id': self.round_id, 'state': game.state,
                       'phase': phase, 'word': '' if game.state == 'ready' else game.word,
                       'count': len(game.letters), 'total': len(game.word), 'remaining': competition['remaining'], 'competition':competition,
-                      'last_attempt':game.last_attempt, 'round_theme':self.round_theme, 'error_count':game.error_count,
+                      'last_attempt':game.last_attempt, 'error_count':game.error_count,
                       'caption': self.caption, 'character_name': 'Pip', 'event_id': self.event_id,
                       'events': list(self.events)[-10:], 'success': game.effect == 'success'}
             if not student:
                 result.update(letters=''.join(game.letters), pending=self.pending,
                               last_detection=self.last_detection, feedback=self.feedback,
-                              automatic=self.automatic, auto_accept=self.auto_accept,
+                              automatic=self.automatic, auto_accept=self.auto_accept, feedback_enabled=self.character_enabled,
                               camera_status=self.adapter.status if self.adapter else 'Camera recognition is off.',
                               camera_ready=bool(self.adapter and self.adapter.ready),
                               recognizer=self.recognizer, source=self.source,

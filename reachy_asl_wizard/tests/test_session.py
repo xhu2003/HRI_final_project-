@@ -164,7 +164,7 @@ class SessionTest(unittest.TestCase):
         self.start()
         for letter in 'HEATS':self.action('letter',letter=letter)
         deadline=self.session.competition.deadline
-        self.now+=3;self.session.tick()
+        self.now+=7;self.session.tick()
         self.assertEqual(self.session.game.state,'show_letters')
         self.assertNotEqual(self.session.game.word,'HEATS')
         self.assertEqual(self.session.competition.deadline,deadline)

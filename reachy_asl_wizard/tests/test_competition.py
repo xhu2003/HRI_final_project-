@@ -95,7 +95,7 @@ class CompetitionTest(unittest.TestCase):
         self.assertEqual(session.competition.remaining(),300)
         self.assertEqual(session.competition.deadline,315)
 
-    def test_all_ten_words_score_once_and_end_team(self):
+    def test_all_words_score_once_and_end_team(self):
         session=Session(CONFIG,FakeRobot(),source='manual',clock=lambda:self.now)
         serial=0
         def action(name,**fields):
@@ -107,16 +107,16 @@ class CompetitionTest(unittest.TestCase):
         for _ in CONFIG['word_bank']:
             word=session.game.word;self.assertNotIn(word,seen);seen.add(word)
             for letter in word:action('letter',letter=letter)
-            self.now+=3;session.tick()
-        self.assertEqual(session.competition.snapshot()['score'],10)
+            self.now+=7;session.tick()
+        self.assertEqual(session.competition.snapshot()['score'],len(CONFIG['word_bank']))
         self.assertTrue(session.competition.active['finished'])
 
-    def test_round_theme_is_safe_and_varies_between_words(self):
+    def test_coaching_ignores_removed_theme_and_untrusted_context(self):
         from character import character_line
         with patch('character.response_json',return_value={'line':'Bring your whole hand into the middle.'}) as request:
             character_line('clipped',context={'round_theme':'fireflies','expected_word':'HEATS','team_name':'untrusted'})
         payload=json.loads(request.call_args.args[0][0]['text'])
-        self.assertEqual(payload['round_theme'],'fireflies')
+        self.assertNotIn('round_theme',payload)
         self.assertNotIn('HEATS',json.dumps(payload));self.assertNotIn('untrusted',json.dumps(payload))
 
 

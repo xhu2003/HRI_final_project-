@@ -17,7 +17,7 @@ class CharacterTest(unittest.TestCase):
             line=character_line('clipped',['One spark collected.'])
             self.assertIn('hand',line)
             payload=json.loads(request.call_args.args[0][0]['text'])
-            self.assertEqual(set(payload),{'observation','permitted_instruction','recent_lines','round_theme'})
+            self.assertEqual(set(payload),{'observation','permitted_instruction','recent_lines'})
             for word in CONFIG['word_bank']:self.assertNotIn(word,json.dumps(payload))
 
     def test_recording_is_never_called_correct(self):

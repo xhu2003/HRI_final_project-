@@ -8,55 +8,50 @@
     "speed": 0.95
   },
   "word_bank": {
-    "HATERS": {
-      "intro": "Ready, wizards? Show me the signs you learned, one letter at a time. Point your wand when you're done.",
-      "success": "It worked! Your spell brought the magic back. Thanks, wizards!",
-      "hint": "That was close. Let's try the learned signs once more, one letter at a time."
-    },
     "HEATS": {
-      "intro": "Ready, wizards? Show me the signs you learned, one letter at a time. Point your wand when you're done.",
-      "success": "It worked! Your spell brought the magic back. Thanks, wizards!",
-      "hint": "That was close. Let's try the learned signs once more, one letter at a time."
+      "intro": "Show one sign at a time. Lower your hand between signs. Point your wand when the word is complete.",
+      "success": "Word complete! Point your wand to celebrate!",
+      "hint": "Keep practising the current letter. Your operator can help if the camera misreads it."
     },
     "MOTHER": {
-      "intro": "Ready, wizards? Show me the signs you learned, one letter at a time. Point your wand when you're done.",
-      "success": "It worked! Your spell brought the magic back. Thanks, wizards!",
-      "hint": "That was close. Let's try the learned signs once more, one letter at a time."
+      "intro": "Show one sign at a time. Lower your hand between signs. Point your wand when the word is complete.",
+      "success": "Word complete! Point your wand to celebrate!",
+      "hint": "Keep practising the current letter. Your operator can help if the camera misreads it."
     },
     "HAMLET": {
-      "intro": "Ready, wizards? Show me the signs you learned, one letter at a time. Point your wand when you're done.",
-      "success": "It worked! Your spell brought the magic back. Thanks, wizards!",
-      "hint": "That was close. Let's try the learned signs once more, one letter at a time."
+      "intro": "Show one sign at a time. Lower your hand between signs. Point your wand when the word is complete.",
+      "success": "Word complete! Point your wand to celebrate!",
+      "hint": "Keep practising the current letter. Your operator can help if the camera misreads it."
     },
     "MASTER": {
-      "intro": "Ready, wizards? Show me the signs you learned, one letter at a time. Point your wand when you're done.",
-      "success": "It worked! Your spell brought the magic back. Thanks, wizards!",
-      "hint": "That was close. Let's try the learned signs once more, one letter at a time."
+      "intro": "Show one sign at a time. Lower your hand between signs. Point your wand when the word is complete.",
+      "success": "Word complete! Point your wand to celebrate!",
+      "hint": "Keep practising the current letter. Your operator can help if the camera misreads it."
     },
     "ALERTS": {
-      "intro": "Ready, wizards? Show me the signs you learned, one letter at a time. Point your wand when you're done.",
-      "success": "It worked! Your spell brought the magic back. Thanks, wizards!",
-      "hint": "That was close. Let's try the learned signs once more, one letter at a time."
+      "intro": "Show one sign at a time. Lower your hand between signs. Point your wand when the word is complete.",
+      "success": "Word complete! Point your wand to celebrate!",
+      "hint": "Keep practising the current letter. Your operator can help if the camera misreads it."
     },
     "EARTHS": {
-      "intro": "Ready, wizards? Show me the signs you learned, one letter at a time. Point your wand when you're done.",
-      "success": "It worked! Your spell brought the magic back. Thanks, wizards!",
-      "hint": "That was close. Let's try the learned signs once more, one letter at a time."
+      "intro": "Show one sign at a time. Lower your hand between signs. Point your wand when the word is complete.",
+      "success": "Word complete! Point your wand to celebrate!",
+      "hint": "Keep practising the current letter. Your operator can help if the camera misreads it."
     },
     "MORTAL": {
-      "intro": "Ready, wizards? Show me the signs you learned, one letter at a time. Point your wand when you're done.",
-      "success": "It worked! Your spell brought the magic back. Thanks, wizards!",
-      "hint": "That was close. Let's try the learned signs once more, one letter at a time."
+      "intro": "Show one sign at a time. Lower your hand between signs. Point your wand when the word is complete.",
+      "success": "Word complete! Point your wand to celebrate!",
+      "hint": "Keep practising the current letter. Your operator can help if the camera misreads it."
     },
     "TRIALS": {
-      "intro": "Ready, wizards? Show me the signs you learned, one letter at a time. Point your wand when you're done.",
-      "success": "It worked! Your spell brought the magic back. Thanks, wizards!",
-      "hint": "That was close. Let's try the learned signs once more, one letter at a time."
+      "intro": "Show one sign at a time. Lower your hand between signs. Point your wand when the word is complete.",
+      "success": "Word complete! Point your wand to celebrate!",
+      "hint": "Keep practising the current letter. Your operator can help if the camera misreads it."
     },
     "HOTELS": {
-      "intro": "Ready, wizards? Show me the signs you learned, one letter at a time. Point your wand when you're done.",
-      "success": "It worked! Your spell brought the magic back. Thanks, wizards!",
-      "hint": "That was close. Let's try the learned signs once more, one letter at a time."
+      "intro": "Show one sign at a time. Lower your hand between signs. Point your wand when the word is complete.",
+      "success": "Word complete! Point your wand to celebrate!",
+      "hint": "Keep practising the current letter. Your operator can help if the camera misreads it."
     }
   },
   "letter_pairs": [
@@ -66,5 +61,5 @@
     "OA",
     "IT"
   ],
-  "default_word": "HATERS"
+  "default_word": "HEATS"
 }
