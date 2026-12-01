@@ -17,19 +17,19 @@ BASE = Path(__file__).parent
 CUES = {
     'intro': ('A team begins a five-minute turn; each completed word earns one point.',
               'Introduce Pip as Reachy’s ASL coach. Explain five minutes, one sign at a time, lowering the hand between signs, and help until each letter matches. At word completion students can point their wand to celebrate.',
-              'I’m Pip, your ASL coach! You have five minutes. Show one sign at a time and lower your hand between signs. Each completed word earns one point. Then point your wand to celebrate!', 'welcome'),
-    'new_word': ('A new word starts; the same team timer continues.', 'Invite signing the new word naturally; do not reveal letters.', 'Next word! Ready when you are.', 'attentive'),
-    'letter_correct': ('The current letter matches its slot.', 'Briefly acknowledge the match and ask to lower the hand; do not name the next letter.', 'Got it! Lower your hand, then continue.', 'voice_only'),
-    'team_end': ('The team turn has finished.', 'Thank the team; the operator records results on a whiteboard. Do not invent scores or winners.', 'Time’s up. Thanks, team! Check the whiteboard for results.', 'attentive'),
-    'no_hand': ('No hand is detected.', 'Ask to bring one signing hand into view.', 'Bring one signing hand into the middle of the camera view.', 'curious'),
-    'multiple_hands': ('More than one hand is detected.', 'Ask to keep only one signing hand visible.', 'Keep just your signing hand in view; lower your other hand.', 'curious'),
-    'too_small': ('The hand occupies too few pixels.', 'Ask to move closer while keeping the whole hand visible.', 'Move your hand closer to the camera, keeping all your fingers visible.', 'curious'),
-    'clipped': ('Fingertips touch the camera edge.', 'Ask to center the whole hand.', 'Move your hand toward the middle so every fingertip stays in view.', 'curious'),
-    'moving': ('The hand is moving before a steady hold.', 'Ask to hold the same sign still.', 'Keep the same hand shape and hold it still for a moment.', 'attentive'),
-    'unclear': ('The model could not confidently read a visible hand.', 'Ask to separate the hand from the face and keep fingers visible; do not diagnose a wrong shape.', 'Move your hand away from your face so your fingers are easier to see.', 'curious'),
-    'success': ('All letters matched; one word point was awarded.', 'Celebrate one point and invite pointing the wand. Do not claim to detect a wand.', 'Word complete! One point. Point your wand to celebrate!', 'voice_only'),
+              'I’m Pip. We have five minutes to try these words together. Show one sign at a time, resting your hand between signs. Each completed word earns a point. You can point your wand to celebrate.', 'welcome'),
+    'new_word': ('A new word starts; the same team timer continues.', 'Invite signing the new word naturally; do not reveal letters.', 'Here’s the next word. Ready when you are.', 'attentive'),
+    'letter_correct': ('The current letter matches its slot.', 'Briefly acknowledge the match and ask to lower the hand; do not name the next letter.', 'Got it. Rest your hand, then continue.', 'voice_only'),
+    'team_end': ('The team turn has finished.', 'Thank the team; the operator records results on a whiteboard. Do not invent scores or winners.', 'That’s our time. Thanks for trying these words together.', 'attentive'),
+    'no_hand': ('No hand is detected.', 'Ask to bring one signing hand into view.', 'Could you bring your signing hand into the middle of my view?', 'curious'),
+    'multiple_hands': ('More than one hand is detected.', 'Ask to keep only one signing hand visible.', 'Let’s try with just your signing hand in view.', 'curious'),
+    'too_small': ('The hand occupies too few pixels.', 'Ask to move closer while keeping the whole hand visible.', 'Could you come a little closer, keeping your whole hand in view?', 'curious'),
+    'clipped': ('Fingertips touch the camera edge.', 'Ask to center the whole hand.', 'Could you move your hand toward the middle so I can see every fingertip?', 'curious'),
+    'moving': ('The hand is moving before a steady hold.', 'Ask to hold the same sign still.', 'Let’s hold that same sign still for a moment.', 'attentive'),
+    'unclear': ('The model could not confidently read a visible hand.', 'Ask to separate the hand from the face and keep fingers visible; do not diagnose a wrong shape.', 'Could you hold your hand beside your face so I can see your fingers?', 'curious'),
+    'success': ('All letters matched; one word point was awarded.', 'Celebrate one point and invite pointing the wand. Do not claim to detect a wand.', 'You finished the word. One point. Point your wand to celebrate.', 'voice_only'),
     'camera_lost': ('Fresh camera video is unavailable; this is a system issue.', 'Ask the operator to reconnect the camera, not the student to change signs.', 'My camera disconnected. Your operator can help reconnect it.', 'voice_only'),
-    'waiting': ('Recognition is still working; no letter has been recorded.', 'Ask to keep the same sign steady. Do not claim a match.', 'I’m checking that sign. Keep your hand steady.', 'voice_only'),
+    'waiting': ('Recognition is still working; no letter has been recorded.', 'Ask to keep the same sign steady. Do not claim a match.', 'I’m checking that sign. Could you hold it steady?', 'voice_only'),
     'recorded': ('One reading was recorded but not checked.', 'Acknowledge recording without grading.', 'Reading recorded. Lower your hand briefly.', 'voice_only'),
 }
 for letter in 'AEHILMORST':
@@ -38,10 +38,18 @@ for letter in 'AEHILMORST':
         'Use the supplied reference practice tip; do not invent a diagnosis.',
         retry_guidance(letter), 'curious')
 
-VOICE_STYLE = ('Friendly, confident ASL coach speaking to middle school students. '
-               'Natural conversational English, clear and encouraging. '
-               'No baby talk, singsong delivery, fairy nicknames, or exaggerated fantasy voice. '
-               'Speak briefly at a relaxed, lively pace.')
+VOICE_NAME = 'marin'
+VOICE_SPEED = 0.9
+VOICE_STYLE = """Accent/Affect: Warm, refined, and gently instructive, reminiscent of a friendly art instructor.
+Tone: Calm, encouraging, and articulate, clearly describing each step with patience.
+Pacing: Slow and deliberate, pausing often to allow the listener to follow instructions comfortably.
+Emotion: Cheerful, supportive, and pleasantly enthusiastic; convey genuine enjoyment and appreciation of learning.
+Pronunciation: Clearly articulate letter names and hand-shape terminology with gentle emphasis.
+Personality Affect: Friendly and approachable with a hint of sophistication; speak confidently and reassuringly,
+guiding students through each signing step patiently and warmly.
+Context: You are helping middle school students practise ASL in a game, rather than teaching painting.
+Use a soft conversational volume. Never sound stern, commanding, impatient, rushed, or disappointed.
+Keep pauses natural and brief; celebrate warmly rather than raising your voice."""
 
 
 def character_line(issue, recent=(), context=None):
@@ -87,16 +95,16 @@ def speech_clip(line, folder=None):
     key = os.environ.get('OPENAI_API_KEY', '').strip()
     if not key: return None
     request = Request('https://api.openai.com/v1/audio/speech', data=json.dumps({
-        'model':'gpt-4o-mini-tts', 'voice':'coral', 'input':line,
-        'instructions':VOICE_STYLE, 'response_format':'wav'}).encode(),
+        'model':'gpt-4o-mini-tts', 'voice':VOICE_NAME, 'input':line,
+        'instructions':VOICE_STYLE, 'speed':VOICE_SPEED, 'response_format':'wav'}).encode(),
         headers={'Authorization':'Bearer '+key,'Content-Type':'application/json'})
     with urlopen(request, timeout=8) as response:
         data = response.read(2_000_001)
     if len(data)>2_000_000: raise RuntimeError('Character speech exceeded the clip limit')
     with wave.open(io.BytesIO(data)) as audio:
         channels,width,rate = audio.getnchannels(),audio.getsampwidth(),audio.getframerate()
-        frames = audio.readframes(rate*15+1)
-        if not frames or len(frames)/(channels*width*rate)>15:
+        frames = audio.readframes(rate*20+1)
+        if not frames or len(frames)/(channels*width*rate)>20:
             raise RuntimeError('Invalid character speech clip')
     # Streaming WAV responses can have placeholder sizes. Canonicalize so
     # the robot's playback duration uses actual samples, not the placeholder.

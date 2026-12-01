@@ -172,8 +172,12 @@ class CharacterTest(unittest.TestCase):
             def __enter__(self):return self
             def __exit__(self,*args):pass
             def read(self,*args):return bytes(data)
-        with tempfile.TemporaryDirectory() as folder,patch.dict('os.environ',{'OPENAI_API_KEY':'test-only'}),patch('character.urlopen',return_value=Reply()):
-            path=speech_clip('A spark collected.',Path(folder))
+        with tempfile.TemporaryDirectory() as folder,patch.dict('os.environ',{'OPENAI_API_KEY':'test-only'}),patch('character.urlopen',return_value=Reply()) as request:
+            path=speech_clip('We can try this together.',Path(folder))
+            payload=json.loads(request.call_args.args[0].data)
+            self.assertEqual(payload['voice'],'marin')
+            self.assertEqual(payload['speed'],0.9)
+            self.assertIn('friendly art instructor',payload['instructions'])
             with wave.open(str(path)) as audio:
                 self.assertEqual(audio.getnframes()/audio.getframerate(),1)
 

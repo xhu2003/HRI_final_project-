@@ -7,14 +7,16 @@ from competition import Competition
 from collections import deque
 from game import Game
 from sign_feedback import retry_guidance
+from openai_vision import DEFAULT_MODEL
 
 
 class Session:
     def __init__(self, config, robot, adapter=None, *, source='manual', recognizer='local',
-                 auto_accept=True, clock=time.monotonic, adapter_factory=None, competition=None):
+                 auto_accept=True, clock=time.monotonic, adapter_factory=None, competition=None, recognition_model=None):
         self.game = Game(config, now=clock)
         self.robot, self.adapter = robot, adapter
         self.source, self.recognizer = source, recognizer
+        self.recognition_model = recognition_model or DEFAULT_MODEL
         self.adapter_factory = adapter_factory
         self.reconnecting = False
         self.clock = clock
@@ -183,7 +185,7 @@ class Session:
     def undo_letter(self):
         if self.competition.active['finished']:raise ValueError('This team’s turn has ended.')
         self.game.undo();self.competition.revoke(self.word_key);self.auto_next_at=None
-        self.pending=None;self.release=self.source!='manual';self.letter_coach_issue=None
+        self.pending=None;self.release=self.source!='manual';self.letter_coach_issue=None;self.last_detection=None
         self.caption=self.feedback=self.game.message
 
     def action(self, data, *, student=False):
@@ -203,6 +205,10 @@ class Session:
             if action in ('draw','start'):
                 if self.game.state!='ready':raise ValueError('The team’s words advance automatically.')
                 self.start_word(data.get('word') if action=='start' else None)
+            elif action == 'override_correct':
+                if self.game.state!='show_letters' or len(self.game.letters)>=len(self.game.word):
+                    raise ValueError('There is no current sign to override.')
+                self.record(self.game.word[len(self.game.letters)],'operator override')
             elif action == 'letter':
                 self.record(data.get('letter', '').strip().upper(), 'manual')
             elif action == 'accept_letter':
@@ -271,7 +277,7 @@ class Session:
                 raise ValueError('Unknown control.')
             self.notice = ''
             self.requests.append(request_id)
-            if action in ('letter','accept_letter','replace','toggle_review') and self.letter_coach_issue:
+            if action in ('letter','override_correct','accept_letter','replace','toggle_review') and self.letter_coach_issue:
                 self.offer_coaching(self.letter_coach_issue)
 
     def snapshot(self, *, student=False):
@@ -308,7 +314,7 @@ class Session:
                               automatic=self.automatic, auto_accept=self.auto_accept, feedback_enabled=self.character_enabled,
                               camera_status=self.adapter.status if self.adapter else 'Camera recognition is off.',
                               camera_ready=bool(self.adapter and self.adapter.ready),
-                              recognizer=self.recognizer, source=self.source,
+                              recognizer=self.recognizer, source=self.source, recognition_model=self.recognition_model if self.recognizer=='openai' else None,
                               deployment=getattr(self.robot, 'deployment_label', 'Rehearsal'),
                               audio=getattr(self.robot, 'audio_output', 'laptop'),
                               notice=self.notice or self.robot.error,

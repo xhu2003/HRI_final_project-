@@ -70,3 +70,32 @@ class SchoolFlowTest(unittest.TestCase):
             line=character_line('letter_retry_L',context={'attempt':1})
             self.assertIn('thumb and index',line)
             api.assert_not_called()
+
+    def test_operator_focus_and_session_controls(self):
+        html=(Path(__file__).parents[1]/'web/operator.html').read_text()
+        self.assertNotIn('Team setup',html)
+        self.assertNotIn('team-form',html)
+        self.assertIn('id="word"',html)
+        self.assertIn('New 5-minute session',html)
+        self.assertIn('<summary>Settings</summary>',html)
+
+    def test_full_recognizer_keeps_dialogue_on_mini(self):
+        import openai_vision
+        with patch('openai_vision.response_json',return_value={'letter':'H'}) as api:
+            openai_vision.classify([b'one'])
+        self.assertEqual(api.call_args.kwargs['model'],'gpt-5.4-2026-03-05')
+        self.assertEqual(openai_vision.response_json.__kwdefaults__['model'],'gpt-5.4-mini-2026-03-17')
+        from session import Session
+        s=Session(CONFIG,FakeRobot(),recognizer='openai',recognition_model='test-override')
+        self.assertEqual(s.snapshot()['recognition_model'],'test-override')
+
+    def test_operator_can_override_a_misread_and_undo_it(self):
+        self.start();self.action('letter',letter='S')
+        self.assertFalse(self.session.game.letters)
+        self.action('override_correct')
+        self.assertEqual(self.session.game.letters,['H'])
+        self.assertEqual(self.session.last_detection['origin'],'operator override')
+        self.action('undo')
+        self.assertFalse(self.session.game.letters)
+        with self.assertRaises(ValueError):
+            self.session.action(dict(action='override_correct',request_id='student-override',version=self.session.version),student=True)

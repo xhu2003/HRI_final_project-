@@ -5,7 +5,8 @@ import os
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-DEFAULT_MODEL = 'gpt-5.4-mini-2026-03-17'
+DEFAULT_MODEL = 'gpt-5.4-2026-03-05'
+DIALOGUE_MODEL = 'gpt-5.4-mini-2026-03-17'
 ALPHABET = list('AEHILMORST')
 PROMPT = '''Identify the static ASL fingerspelling handshape in these consecutive,
 unmirrored camera crops of one held sign. Read the actual fingers and thumb,
@@ -16,7 +17,7 @@ and H/R/I/L/T/O by finger configuration. The allowed letters are A,E,H,I,L,M,O,R
 Return only the requested structured classification. Never guess to fill a slot.'''
 
 
-def response_json(content, schema, *, model=DEFAULT_MODEL, instructions=None, max_output_tokens=160, timeout=12):
+def response_json(content, schema, *, model=DIALOGUE_MODEL, instructions=None, max_output_tokens=160, timeout=12):
     key = os.environ.get('OPENAI_API_KEY', '').strip()
     if not key:
         raise RuntimeError('Set OPENAI_API_KEY on this computer before using OpenAI recognition.')

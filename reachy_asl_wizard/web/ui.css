@@ -8,3 +8,51 @@ body[data-view="student"]{background:#15252a;position:relative;isolation:isolate
 
 .team-strip{display:flex;justify-content:center;align-items:center;gap:32px;padding:16px 24px;flex-wrap:wrap;background:#203237}.team-strip strong{font-size:23px;color:var(--gold)}.team-strip b{font-size:26px;font-variant-numeric:tabular-nums}.slot.current{border:2px solid var(--gold)}.student-stage{padding-top:24px}.student-stage .student-caption{min-height:60px}details{margin-top:18px}summary{cursor:pointer;color:var(--muted)}details form{margin:15px 0}#team-name,#new-team-name{width:220px;text-transform:none}.detector.retry-flash{border-color:#dfb18a}body[data-view="student"] .student-stage.team-finished{min-height:350px}@media(max-width:700px){.team-strip{gap:14px;font-size:13px}.team-strip b{font-size:21px}}
 body[data-view="student"] header{padding-top:14px;padding-bottom:14px}.team-strip{padding-top:9px;padding-bottom:9px}.student-stage.active-spell{min-height:0;padding-top:14px;padding-bottom:16px}.student-stage.active-spell>.eyebrow{display:none}.student-stage.active-spell h1{font-size:clamp(26px,3.2vw,40px);margin-bottom:6px}.student-stage.active-spell .character-label{margin:4px 0;font-size:12px}body[data-view="student"] .student-stage.active-spell .student-caption{min-height:0;margin:8px auto;padding:9px 16px;font-size:18px}body[data-view="student"] .student-stage.active-spell #reveal{padding:12px 20px;margin:10px auto}.student-stage.active-spell .spell-word{font-size:clamp(40px,5vw,65px);line-height:1.15;margin:6px 0}.student-stage.active-spell .sequence{margin:10px 0}.student-stage.active-spell .slot{height:44px;width:44px}.student-stage.active-spell .student-instruction{font-size:20px;margin:10px auto}.student-stage.active-spell>.fine{margin-bottom:0;font-size:12px}
+
+/* Operator workspace: word first, quiet controls, shared student palette. */
+body[data-view="operator"]{font-size:15px}
+body[data-view="operator"] header{padding:16px 32px;gap:24px}
+body[data-view="operator"] .brand{font:500 20px Georgia,serif}
+body[data-view="operator"] .operator-layout{max-width:1440px;margin:16px auto 32px;padding:0 32px;grid-template-columns:minmax(0,1fr) 320px;gap:24px}
+body[data-view="operator"] .panel{padding:24px;margin-bottom:16px;border-color:#35474b}
+body[data-view="operator"] h2{font-size:16px;font-weight:500;margin-bottom:12px}
+body[data-view="operator"] button{font-weight:500;padding:10px 16px;min-height:40px}
+body[data-view="operator"] .word-panel{padding:32px}
+body[data-view="operator"] .round-heading{align-items:flex-start}
+body[data-view="operator"] .word-label{font-size:14px;margin:0 0 8px;color:var(--muted)}
+body[data-view="operator"] #word{font:500 clamp(44px,5.5vw,80px)/1.1 Georgia,serif;color:var(--gold);margin:0;overflow-wrap:anywhere}
+body[data-view="operator"] .time-block{text-align:right;flex-shrink:0;color:var(--muted);font-size:12px;padding-top:4px}
+body[data-view="operator"] .clock{font-size:32px;color:var(--ink);line-height:1.4}
+body[data-view="operator"] .sequence{justify-content:flex-start;margin:24px 0 8px;gap:8px}
+body[data-view="operator"] .slot{width:44px;height:48px;font-size:24px}
+body[data-view="operator"] #progress{font-size:13px;margin:0;color:var(--muted)}
+body[data-view="operator"] #feedback{font-size:16px;line-height:1.6;margin:24px 0 0;color:var(--ink);max-width:64ch}
+body[data-view="operator"] .session-actions{margin-top:24px}
+body[data-view="operator"] .recognition-row{display:flex;align-items:center;gap:24px;text-align:left}
+body[data-view="operator"] .detection{font-size:64px;font-weight:500;width:64px;flex-shrink:0;text-align:center;color:var(--ink)}
+body[data-view="operator"] .recognition-copy{flex:1;min-width:0}
+body[data-view="operator"] .recognition-copy h2{margin:0 0 4px}
+body[data-view="operator"] #detection-detail{margin:0;font-size:14px}
+body[data-view="operator"] #model{display:block;margin-top:8px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+body[data-view="operator"] #correction-controls .section-head{margin-bottom:20px;flex-wrap:wrap}
+body[data-view="operator"] #correction-controls h2{margin:0}
+body[data-view="operator"] .camera-panel .section-head h2{margin:0}
+body[data-view="operator"] .camera-panel .section-head{margin-bottom:16px;flex-wrap:wrap}
+body[data-view="operator"] #preview-state{margin:12px 0 0;font-size:12px}
+body[data-view="operator"] .guidance-panel p{margin:0;color:var(--ink);line-height:1.6}
+body[data-view="operator"] .settings-panel{margin-top:0;padding:16px 24px}
+body[data-view="operator"] .settings-panel summary{color:var(--muted);font-size:14px}
+body[data-view="operator"] .settings-content{padding-top:20px;display:grid;gap:16px}
+body[data-view="operator"] .settings-content p,body[data-view="operator"] .settings-content dl{margin:0}
+body[data-view="operator"] .settings-content button{width:100%;text-align:left}
+@media(max-width:960px){body[data-view="operator"] .operator-layout{grid-template-columns:minmax(0,1fr) 280px;padding:0 24px;gap:16px}body[data-view="operator"] .panel{padding:20px}body[data-view="operator"] .word-panel{padding:24px}}
+@media(max-width:760px){body[data-view="operator"] header{padding:16px 20px}body[data-view="operator"] .operator-layout{grid-template-columns:1fr;padding:0 16px}body[data-view="operator"] #word{font-size:44px}body[data-view="operator"] .recognition-row{gap:16px;flex-wrap:wrap}body[data-view="operator"] .time-block span{font-size:11px}body[data-view="operator"] .clock{font-size:28px}}
+
+body[data-view="operator"] .time-block .session-actions{margin-top:12px;justify-content:flex-end}
+body[data-view="operator"] .time-block button{font-size:13px;min-height:36px;padding:8px 12px}
+body[data-view="operator"] .word-panel .sequence{margin-top:16px}
+body[data-view="operator"] .word-panel #feedback{margin-top:16px}
+
+body[data-view="operator"] .override-actions{margin:0 0 20px}
+body[data-view="operator"] .intervention-actions{display:grid;gap:12px}
+body[data-view="operator"] .intervention-actions button{text-align:left;width:100%}

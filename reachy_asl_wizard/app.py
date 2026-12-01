@@ -114,7 +114,8 @@ def main():
         parser.error('Set OPENAI_API_KEY locally before selecting OpenAI. Use --recognizer local for offline rehearsal.')
     config = json.loads((BASE / "config.json").read_text())
     if not args.no_character and os.environ.get('OPENAI_API_KEY'):
-        config['voice'] = {'engine':'openai','name':'coral'}
+        from character import VOICE_NAME
+        config['voice'] = {'engine':'openai','name':VOICE_NAME}
     else:
         config['voice'] = {'engine':'silent'}
     try:
@@ -137,7 +138,8 @@ def main():
     competition = Competition(config['round_seconds'],store=BASE/'.cache/competition.json')
     session = Session(config, robot, adapter, source=args.camera,competition=competition,
                       recognizer=args.recognizer, auto_accept=not args.review_detections,
-                      adapter_factory=connect_camera if args.camera != 'manual' else None)
+                      adapter_factory=connect_camera if args.camera != 'manual' else None,
+                      recognition_model=os.environ.get('REACHY_OPENAI_MODEL'))
     from character import CharacterCoach
     coach = None if args.no_character else CharacterCoach(use_llm=bool(os.environ.get('OPENAI_API_KEY')))
     session.coach = coach
