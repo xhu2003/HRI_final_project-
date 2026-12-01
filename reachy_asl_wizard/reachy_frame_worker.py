@@ -15,6 +15,8 @@ signal.signal(signal.SIGTERM, stop)
 
 try:
     with contextlib.redirect_stdout(sys.stderr):
+        import gstreamer_libs
+        gstreamer_libs.setup_python_environment()
         import cv2
         import time
         from reachy_mini import ReachyMini

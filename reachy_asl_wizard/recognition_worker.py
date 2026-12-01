@@ -74,12 +74,14 @@ def main():
                         # own GStreamer bindings and robot-environment packages.
                         import os
                         media_env = os.environ.copy()
-                        # The wheel's .pth bootstrap prepends these values on
-                        # every Python launch. They are single paths, not lists;
-                        # inheriting them creates invalid path:path scanner and
-                        # registry filenames in nested subprocesses.
-                        for key in ('GST_PLUGIN_SCANNER_1_0', 'GST_PLUGIN_SCANNER',
-                                    'GST_REGISTRY_1_0', 'GST_REGISTRY', 'GST_PYTHONPATH_1_0'):
+                        # The GStreamer .pth hook rebuilds these paths for the SDK
+                        # child. Inheriting the parent's values can hide GI typelibs.
+                        for key in ('GIO_EXTRA_MODULES', 'GI_TYPELIB_PATH',
+                                    'GST_PLUGIN_PATH_1_0', 'GST_PLUGIN_SCANNER_1_0',
+                                    'GST_PLUGIN_SCANNER', 'GST_PLUGIN_SYSTEM_PATH_1_0',
+                                    'GST_REGISTRY_1_0', 'GST_REGISTRY',
+                                    'GST_PYTHONPATH_1_0', 'PYGI_DLL_DIRS',
+                                    'XDG_CONFIG_DIRS', 'XDG_DATA_DIRS'):
                             media_env.pop(key, None)
                         site = base / '.venv312/lib/python3.12/site-packages'
                         media_env['PYTHONPATH'] = os.pathsep.join(str(path) for path in
