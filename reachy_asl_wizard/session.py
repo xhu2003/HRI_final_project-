@@ -113,6 +113,7 @@ class Session:
             self.finish_team();return
         word=word or random.choice(available)
         if word not in available:raise ValueError('That word has already scored for this team.')
+        if hasattr(self.robot,'set_idle'):self.robot.set_idle(False)
         self.version+=1;self.round_id+=1;self.word_key=uuid.uuid4().hex
         self.game.reset();self.game.start(word,self.competition.deadline)
         self.auto_next_at=None;self.pending=None;self.release=False;self.last_detection=None
@@ -401,6 +402,8 @@ class Session:
         while not self.stop.wait(.25):
             with self.lock:
                 self.tick()
+                if hasattr(self.robot,'set_idle'):
+                    self.robot.set_idle(self.game.state=='ready' or self.competition.active['finished'])
                 if (not self.coach or not self.automatic or not self.adapter or not self.adapter.ready
                     or self.game.state!='show_letters' or self.pending or self.release
                     or len(self.game.letters)>=len(self.game.word)

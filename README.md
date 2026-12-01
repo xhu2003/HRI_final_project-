@@ -47,6 +47,8 @@ For a suspected mismatch, choose **Student was correct**, **Confirmed incorrect 
 
 The running timer and internal completed-word record survive restart in ignored `.cache/competition.json`. **New 5-minute session** resets this record and the timer; no leaderboard or team setup is displayed.
 
+Reachy makes a subtle, silent six-second breathing motion while waiting to start or after a session ends. It pauses during signing, operator review, speech and game gestures. Breathing adds no sounds or OpenAI requests.
+
 ## Pip, recognition, and testing
 
 Pip uses live LLM dialogue and OpenAI’s conversational voice. Pip is a wizard whose scrambled magic students help restore by signing words. Marin keeps the warm, patient instructor voice with gentle emphasis and deliberate pacing. The active wizard prompt in `character_prompt.txt` guides introductions, encouragement, positioning help and celebrations; factual retry tips remain grounded in the ASL reference chart. Letter comparison, time, and scores remain deterministic. The recognition VLM receives only fresh hand crops and its permitted alphabet—never the target word or expected letter. The separate coach may receive the required letter after a mismatch, and gives reference practice tips from the ASL University alphabet chart, rather than inventing a diagnosis. Natural signing variants exist; override a model misreading. Use **Pause spoken feedback** to suspend guidance while intervening. Edit `character_prompt.txt` to adjust its style. Without an API key, or with `--no-character`, the app uses text and sound effects rather than obsolete scripted speech.

@@ -57,6 +57,11 @@ class Robot:
         self.events = queue.Queue()
         self.error = ""
         self.closed = threading.Event()
+        self.idle_enabled = False
+        self.idle_failed = False
+        self.idle_since = 0.
+        self.next_idle_step = 0.
+        self.idle_moving_until = 0.
         self.sound_dir = Path(__file__).parent / "sounds"
         make_sounds(self.sound_dir)
         self.dialogue = {}
@@ -107,6 +112,7 @@ class Robot:
             self.thread.start()
 
     def close(self):
+        self.set_idle(False)
         self.closed.set()
         if self.mini is not None:
             self.mini.__exit__(None, None, None)
@@ -193,9 +199,48 @@ class Robot:
         if not self.closed.is_set():
             self.events.put({'path':path,'gesture':gesture,'valid':valid,'on_start':on_start})
 
+    def set_idle(self, enabled):
+        """Enable silent breathing only when the round controller permits it."""
+        enabled = bool(enabled and self.enabled and not self.idle_failed and not self.closed.is_set())
+        if enabled and not self.idle_enabled:
+            self.idle_since = time.monotonic()
+            self.next_idle_step = self.idle_since + .6
+        self.idle_enabled = enabled
+
     @property
     def is_busy(self):
-        return self.events.unfinished_tasks > 0
+        # Let the last small movement settle before a fresh camera capture.
+        return self.events.unfinished_tasks > 0 or time.monotonic() < self.idle_moving_until
+
+    def _idle_step(self):
+        """One tiny target, never queued: speech and game gestures have priority."""
+        now = time.monotonic()
+        if (not self.idle_enabled or not self.enabled or self.closed.is_set()
+            or self.events.unfinished_tasks or now < self.next_idle_step):
+            return
+        phase = (now-self.idle_since) * 2*math.pi/6
+        lift = 1-math.cos(phase)
+        pitch = .75*lift  # 0–1.5 degrees, one six-second breath.
+        antennas = [.025*lift, -.025*lift]
+        self.next_idle_step = now+.5
+        self.idle_moving_until = now+.5
+        try:
+            if not self.idle_enabled or self.events.unfinished_tasks: return
+            if self.transport == 'rest':
+                payload = json.dumps({'head_pose':{'yaw':0.,'pitch':math.radians(pitch)},
+                                      'antennas':antennas,'duration':.5}).encode()
+                request = Request(f'{self.daemon_url}/api/move/goto',data=payload,
+                                  headers={'Content-Type':'application/json'},method='POST')
+                with urlopen(request,timeout=1): pass
+            else:
+                from reachy_mini.utils import create_head_pose
+                self.mini.goto_target(head=create_head_pose(yaw=0,pitch=pitch),
+                                      antennas=antennas,duration=.5)
+            self.idle_moving_until = time.monotonic()+.5
+        except Exception:
+            # Optional ambience must not flood a failed connection or halt play.
+            self.idle_failed = True
+            self.idle_enabled = False
 
     def _worker(self):
         if self.enabled and self.transport == "sdk":
@@ -246,7 +291,9 @@ class Robot:
         }
         while not self.closed.is_set():
             try: event = self.events.get(timeout=.2)
-            except queue.Empty: continue
+            except queue.Empty:
+                self._idle_step()
+                continue
             try:
                 if isinstance(event, dict):
                     if not event['valid'](): continue
