@@ -1,14 +1,14 @@
 # HRI_final_project
 
-Reachy Mini ASL activity: participants learn the signs, then show them directly to the robot. The operator accepts each detected letter or enters a correction. No card-arrangement step is required.
+Reachy’s spell room is an ASL word game. Each session lasts **five minutes total**, shared across words. Both screens show the same timer; keep team results on your whiteboard.
 
 **Letter pairs:** EL · MS · RH · OA · IT
 
-**Words:** HATERS, HEATS, MOTHER, HAMLET, MASTER, ALERTS, EARTHS, MORTAL, TRIALS, HOTELS.
+**Words:** HEATS, MOTHER, HAMLET, MASTER, ALERTS, EARTHS, MORTAL, TRIALS, HOTELS.
 
-## 1. Setup once
+## Setup
 
-Get the repository files, including `sounds/`, then run from the repository root:
+From the repository root, using Python 3.12:
 
 ```sh
 cd reachy_asl_wizard
@@ -17,57 +17,78 @@ python3.12 -m venv .venv312
 python3.12 -m venv .venv_asl
 .venv_asl/bin/python -m pip install -r requirements-recognition.txt
 .venv312/bin/python prepare_models.py
+.venv312/bin/python configure_openai.py
 ```
 
-Keep both environments separate because robot/media and recognition dependencies differ. Model downloads need internet; inference runs locally. Wait for **Model assets ready**. Keep all application files together.
+Enter the OpenAI API key at the hidden prompt. It saves to ignored `.openai-key`; never share it. The API account needs billing/model access. Keep both Python environments separate. Include `sounds/` and `web/`. Model downloads need internet.
 
-## 2. Connect the physical Wireless Reachy
+## Connect and launch
 
-Power on Reachy, start its normal daemon in Reachy Mini Control, and connect the Mac and robot to the same Wi-Fi. Use the physical robot, not Simulation.
-
-Edit [`deploy-wireless.json`](reachy_asl_wizard/deploy-wireless.json): replace `REPLACE_WITH_REACHY_IP_OR_HOSTNAME` with the robot's actual address. Keep the other settings unchanged.
-
-From the application folder:
+Power on Wireless Reachy, connect it and the Mac to the same Wi-Fi, and start the physical daemon in Reachy Mini Control. Set `robot_host` in `deploy-wireless.json` to the robot’s current address.
 
 ```sh
 .venv312/bin/python app.py --settings deploy-wireless.json --check
-```
-
-The check must report a running daemon with both simulation flags false. It does not move the robot. Once it passes, launch:
-
-```sh
 .venv312/bin/python app.py --settings deploy-wireless.json
 ```
 
-Open [localhost:8765](http://localhost:8765/). Leave Terminal running; **Ctrl+C** stops the app. Confirm **Physical Reachy** and **Camera: reachy**, then wait for camera readiness and a fresh positioning preview. First startup may take several minutes for model/voice preparation.
+The check must show a running daemon with both simulation flags false. Open [operator](http://localhost:8765/) and [student](http://localhost:8765/student) screens. Use their **Operator / Student** switch, or **Open student separately** on an extended display. The server listens on localhost; another tablet cannot connect directly.
 
-## 3. Operator flow and teammate test
+For a Mac-camera rehearsal, use `.venv312/bin/python app.py --robot manual --camera webcam --recognizer openai`. This uses Mac speakers and no robot movement. Ctrl+C stops the app. After code updates, stop and restart the Terminal app; refreshing the browser alone is insufficient.
 
-Keep the operator screen away from participants—it shows the answer.
+## Run the game
 
-1. **Position:** show a hand to Reachy's camera, away from the Mac webcam. Verify the live preview follows it with acceptable delay.
-2. **Start:** choose **HEATS** and press **Start round**. Check Reachy's speaker and head/antenna response.
-3. **Confirm/correct:** show H, E, A, T, S one at a time. Use **Accept & next letter** for a correct proposal, or enter the actual signed letter and press **Save letter & next**. Proposals are not recorded until confirmed.
-4. **Next:** lower the hand briefly between letters. Reading resumes automatically. Use **Undo last letter** to correct a saved entry; **Pause/Resume reading** controls intervention.
-5. **Cast:** after all five letters are recorded, give the wand cue and press **Cast spell**. Correct words produce success/review. A first incorrect attempt gets a spoken count of differing letter positions (without revealing which letters) and one whole-word retry; a second error moves to review. Counts use operator-confirmed letters.
-6. **Recovery test:** start another HEATS round, record HEATT, and cast. Confirm Reachy says one letter needs another try and offers a retry. Check **New round** resets the sequence and timer.
+1. Open the **Operator** and **Student** views. Check that Settings shows **Camera: reachy** for physical deployment.
+2. Tap **Begin** on the student screen or **Start session**. The shared **5:00** begins after the introduction and camera readiness.
+3. Show one sign at a time, briefly lowering the hand between attempts. Matching letters advance with encouragement. A nonmatching reading pauses for operator review before any corrective feedback; unclear images receive positioning help without a wrong-sign grade. A hand dip of about 0.1 seconds across at least two fresh frames is enough; release is checked during praise.
+4. After a completed word, point the wand at the tree. The operator presses **Wand pointed — cast spell** to sync the six-second chime, joyful Reachy movement and the charm waking on the student screen. The next word follows after the celebration, keeping the same timer. The camera does not detect the wand.
+5. Record completed words on your whiteboard. At time-up, use **New 5-minute session**. **End session** stops everything at once. Pip stops mid-sentence, queued lines and gestures are dropped, Reachy's head returns to level, and the game resets to the start with a fresh 5:00 timer. All nine words completed also ends a session.
 
-Record wrong proposals, approximate recognition delays, and manual corrections. Check all ten activity letters before a participant session. Record what was actually signed, even when it differs from the target word.
+Under the current word, the operator view shows a handshape card for each of its letters. The card for the letter being signed is highlighted, and accepted letters are dimmed. The cards are cropped from `reachy_asl_wizard/web/asl_alphabet_chart.png` into `web/signs/` for the ten letters the word list uses. The student view does not show them.
 
-## 4. Troubleshooting
+For a suspected mismatch, choose **Student was correct**, **Confirmed incorrect — teach this sign**, or **Read again**. Only a confirmed mistake triggers a specific reference hand-shape tip and retry at the same slot. The five-minute timer continues during review. You can also enter the actual sign under **Manual override**, or use **Mark sign correct** when you have verified the current sign yourself. Choose **Last accepted letter** or **Undo last letter** to retract a false match. **Pause reading** stops recognition; **Reading & feedback** keeps spoken-feedback and confirmation controls visible. **Settings** holds camera/audio details and the selected recognition model. Corrections update in place without reloading.
 
-| Problem | Action |
-|---|---|
-| Connection fails | Check the actual robot IP, Wi-Fi, daemon, and port 8000; run `--check` again |
-| Preview missing/frozen | Check `recognition.log` and robot media access; use **Reconnect camera** when offered |
-| Wrong/no prediction | Enter the actual letter manually; do not accept an incorrect proposal |
-| Robot audio fails | Check daemon media; restart with `--audio-output laptop` only if intentionally using laptop sound |
-| Need a hardware-free rehearsal | Run `.venv312/bin/python app.py --robot manual --camera webcam`; this uses the Mac camera and Mac speakers, with no robot movement; it is not a physical-robot test |
-| Port already busy | Stop the previous app with Ctrl+C, or add `--port 8766` and open that port |
+The running timer and internal completed-word record survive restart in ignored `.cache/competition.json`. **New 5-minute session** resets this record and the timer; no leaderboard or team setup is displayed.
 
+<<<<<<< HEAD
 **Current model:** [SigLIP alphabet image classifier](https://huggingface.co/prithivMLmods/Alphabet-Sign-Language-Detection), with hand cropping and operator confirmation. Edit activity settings in [`config.json`](reachy_asl_wizard/config.json). Physical robot camera/audio and participant recognition accuracy still require on-site verification. [Official Reachy troubleshooting](https://github.com/pollen-robotics/reachy_mini/blob/main/docs/source/troubleshooting.md).
 
 ## Assets
 * `Spell Cards.ai` is an Adobe Illustrator file for the letter cards that were laser cut and glued for the game. This file was designed by our team from scratch. The images of sign language was [licensed from Adobe Stock](https://stock.adobe.com/images/hand-sign-language-alphabet-collection-vector-line-illustration/242658839). We used font [Antiquarian Scribe from Adobe Fonts](https://fonts.adobe.com/fonts/antiquarian-scribe).
 * `Word Cards.ai` is an Adobe Illustrator file for the word cards that were laser cut as a backup, in case the UI failed. We used font [Antiquarian Scribe from Adobe Fonts](https://fonts.adobe.com/fonts/antiquarian-scribe).
 * `Wands.3mf` is a printable 3mf file [downloaded from MakerWorld](https://makerworld.com/en/models/1943685-harry-potter-wand-easy-to-print?from=search) and modified slightly. We sanded and painted the wands after printing.
+=======
+When Reachy isn't doing a game gesture, its antennas sway slowly, one full sway every eight seconds, the two antennas mirroring each other. Idle sends antenna targets only and never moves the head; the head rests level from startup or from the end of the last gesture. The sway continues while Pip speaks and during signing, pauses only while a game gesture plays, doesn't delay camera readings, and adds no sounds or OpenAI requests.
+
+Game gestures are deliberately much larger so they stand apart from the idle sway. They use head tilts, a turn of the body, bounces and wide antenna swings. A matching letter still advances automatically, now with a clear double nod. A suspected mismatch gets no movement while the operator reviews it. **Confirmed incorrect — teach this sign** triggers a head shake. Word celebrations and the wand cast sway side to side. Hints get a puzzled tilt, and time-up gets a slumped head shake.
+
+## Student screen: Lost Magic
+
+The student screen is deliberately minimal: near-black, lots of space, chrome lettering, one line from Pip, one short instruction, and nine charms in a straight grid. Lines are straight only, and no tree is drawn.
+
+- **Lettering:** the big chrome capitals (flared stems, hairline loops and swashes) are drawn in `web/lettering.js`, not taken from a font. Only the letters used by the nine words, LOST MAGIC and ALL HOME exist. Add new letters there before adding words that need them.
+- **While spelling:** signed letters turn chrome and the rest stay dim but readable. Directly under each letter, its own marker shows progress: a star once signed, the letter in a lime ring for the one to sign now, and a dot for the rest. The markers are drawn as part of the word (`web/lettering.js`), so they stay aligned at any screen size. While spelling, each letter sits in an equal-width column, so letters and markers are evenly spaced.
+- **Operator screen:** same look (`web/ui.css`). The middle holds only the word, the handshape cards (white line art that also shows progress, each directly under its letter) and Pip's line, with the review and cast panels directly under them and manual override at the bottom. The side column holds the camera, the latest reading, **Reading & feedback** and **Settings**. Connection status is in the top bar, and no team or score line is shown. Its controls and their behaviour are unchanged: matching signs advance automatically, and a mismatch waits for your decision.
+- **Charms:** each word has an abstract 3D charm that only hints at it. HEATS is a silver drop holding molten amber, MOTHER cradles a pearl, HAMLET is a huddle of domes, MASTER is a two-strand knot, ALERTS is a gem-tipped burr, EARTHS is banded strata with a companion, MORTAL is two drops tip to tip, TRIALS is balanced pebbles, and HOTELS is a diamond with a lit stone.
+- **Wand moment:** the sleeping charm appears large and pulses. On the cast it wakes in colour, then stays lit in the grid with its word. All nine ends on ALL HOME. **End session** and **New 5-minute session** put every charm back to sleep.
+- **Art:** images are in `web/charms/`. Regenerate them with `.venv_asl/bin/python render_charms.py` from `reachy_asl_wizard` (about a minute).
+
+## Sound cues
+
+- Each accepted letter, including the final one: a faded two-second excerpt of Universfield’s `spell-casting-229208`.
+- Wand cast: Universfield’s `magic-spell-278824` (about six seconds), with movement during playback.
+- First session introduction: a three-second excerpt of Emand Edroff’s `fairy-dust-magical-chime-576279`.
+
+The edited mono WAVs and source credits are in `sounds/magic_cues.json`. Physical mode plays through Reachy; student browser sound is optional and off by default. Avoid enabling both speakers if they echo. Unreviewed mismatches never get an accepted-letter sound.
+
+## Pip, recognition, and testing
+
+Pip uses live LLM dialogue and OpenAI’s conversational voice. Pip is a passionate forest wizard whose rival Bramble trapped his magic inside an old tree. Students repair letter spells and release the magic with their wand; Pip responds with hopeful enthusiasm, relief and gratitude. Marin speaks as an animated cartoon wizard. The voice is bubbly and wonder-filled, with a wide pitch range, gasps of delight and playful interjections. It stays kind and never stern, and sign instructions are spoken clearly. Adjust the delivery in `VOICE_STYLE` in `character.py`. The active wizard prompt in `character_prompt.txt` guides introductions, encouragement, positioning help and celebrations; factual retry tips remain grounded in the ASL reference chart. Letter comparison, time, and scores remain deterministic. The recognition VLM receives only fresh hand crops and its permitted alphabet—never the target word or expected letter. The separate coach may receive the required letter after a mismatch, and gives reference practice tips from the ASL University alphabet chart, rather than inventing a diagnosis. Natural signing variants exist; override a model misreading. Use **Pause spoken feedback** to suspend guidance while intervening. Edit `character_prompt.txt` to adjust its style. Without an API key, or with `--no-character`, the app uses text and sound effects rather than obsolete scripted speech.
+
+Recognition and character dialogue default to `gpt-6-luna`; speech remains OpenAI TTS with Marin. Use `--openai-model gpt-5.4-mini-2026-03-17` to compare or roll back recognition without changing the interface. Settings shows the active model. The Wireless preset uses OpenAI vision; `--recognizer local` selects the existing local classifier. Neither has established participant accuracy. OpenAI errors pause reading; camera loss is not treated as a wrong sign. Speech uses temporary WAV uploads required by Reachy’s sound API, deleted locally after playback. Keys, clips, models, and scores are excluded from Git.
+
+Before students arrive, test all ten letters on the physical camera. Check a suspected wrong first letter waits for review without feedback, confirming a mistake teaches the same letter, overriding a false negative advances one slot, a whole word adds exactly one point, wand sound waits for the operator’s cast, the next word keeps the same timer, and a new session starts at 5:00. Check undo, camera loss, and restart recovery. Logs are in `recognition.log`.
+
+Checks: `.venv_asl/bin/python -m unittest discover -s tests -v` and `node --check web/ui.js`.
+
+Changes are on `feature/magic-student-auto-recognition`. `checkpoint-before-team-rounds` preserves the previous word/retry mode. Stop the app and ensure Git is clean before switching versions. API keys and saved competition data are not part of Git rollback.
+>>>>>>> feature/magic-student-auto-recognition
