@@ -93,19 +93,23 @@ class SignspellAdapter:
         if self.stream_stop is None: self.start_stream()
         with self.frame_condition:
             available = self.frame_condition.wait_for(
-                lambda: self.frame_number > self.last_consumed or bool(self.stream_error), timeout=3)
+                lambda: self.frame_number > self.last_consumed or bool(self.stream_error), timeout=12)
             if self.stream_error: raise RecognitionUnavailable(self.stream_error)
-            if not available: raise RecognitionUnavailable('No fresh camera frames for 3 seconds')
+            if not available: raise RecognitionUnavailable('No fresh camera frames for 12 seconds; reconnect Reachy video')
             self.last_consumed = self.frame_number
             return self.latest_frame.copy()
 
     def wait_release(self):
         deadline = time.monotonic() + 3
         clear = 0
+        clear_since = None
         while time.monotonic() < deadline:
             results = self.recognizer.process(self.read_frame())
-            clear = clear + 1 if not results.right_hand_landmarks else 0
-            if clear >= 5:
+            visible = getattr(self.recognizer, 'hand_count', bool(results.right_hand_landmarks))
+            clear = clear + 1 if not visible else 0
+            if clear and clear_since is None: clear_since = time.monotonic()
+            if not clear: clear_since = None
+            if clear >= 2 and time.monotonic()-clear_since >= .10:
                 self.recognizer._sequence.clear()
                 return True
         return False
@@ -117,6 +121,17 @@ class SignspellAdapter:
         Clear the rolling buffer between letters without reloading the model.
         """
         self.recognizer._sequence.clear()
+        if getattr(self.recognizer, 'vlm', False):
+            self.recognizer.reset_hold()
+            self.recognizer.attempted = False
+            self.recognizer.progress_callback = getattr(self, 'progress_callback', lambda message: None)
+            self.recognizer.guidance_callback = getattr(self, 'guidance_callback', lambda issue: None)
+            deadline = time.monotonic() + 3
+            while time.monotonic() < deadline:
+                letter, confidence, _ = self.recognizer.predict(self.read_frame())
+                if self.recognizer.attempted:
+                    return letter, confidence
+            return None, None
         stable = []
         frames = 0
         hands = 0
@@ -133,7 +148,7 @@ class SignspellAdapter:
             hands += bool(results.right_hand_landmarks)
             if hasattr(self, 'progress_callback') and time.monotonic() - last_progress > .5:
                 self.progress_callback(f"Reading {time.monotonic()-started:.1f}s · {frames} frames · " +
-                    ('right hand detected' if results.right_hand_landmarks else 'no right hand detected — move your right hand into view'))
+                    ('hand detected' if results.right_hand_landmarks else 'no single hand detected — keep one signing hand in view'))
                 last_progress = time.monotonic()
             if not results.right_hand_landmarks:
                 self.recognizer._sequence.clear()
@@ -165,7 +180,7 @@ class SignspellAdapter:
 
 class IsolatedCamera:
     """Run the optional model in its own Python environment with bounded waits."""
-    def __init__(self, source='webcam', camera_index=0, daemon_port=8000, threshold=0.75, host="127.0.0.1", connection_mode="localhost_only"):
+    def __init__(self, source='webcam', camera_index=0, daemon_port=8000, threshold=0.75, host="127.0.0.1", connection_mode="localhost_only", recognizer='local'):
         import json
         import os
         import subprocess
@@ -177,6 +192,9 @@ class IsolatedCamera:
         self.status = 'Starting camera and recognition model…'
         self.ready = False
         self.confidence = None
+        self.latency_ms = None
+        self.observation = None
+        self.observation_time = 0
         self.preview = None
         self.preview_time = 0
         base = Path(__file__).parent
@@ -187,22 +205,13 @@ class IsolatedCamera:
         # Remove it so TensorFlow loads its own compatible dependencies.
         env.pop('PYTHONPATH', None)
         env.pop('PYTHONHOME', None)
-        # gstreamer_libs (loaded by this robot venv) injects these variables and
-        # prepends to inherited values, producing "a:a" paths in the Reachy
-        # frame worker: gi stops importing and the plugin scanner breaks
-        # (segfault loading libgstpython). Let the worker rebuild them cleanly.
-        for key in ('GIO_EXTRA_MODULES', 'GI_TYPELIB_PATH', 'GST_PLUGIN_PATH_1_0',
-                    'GST_PLUGIN_SCANNER_1_0', 'GST_PLUGIN_SYSTEM_PATH_1_0',
-                    'GST_PYTHONPATH_1_0', 'GST_REGISTRY_1_0', 'PYGI_DLL_DIRS',
-                    'XDG_CONFIG_DIRS', 'XDG_DATA_DIRS'):
-            env.pop(key, None)
         cache = base / '.cache'
         cache.mkdir(exist_ok=True)
         env['MPLCONFIGDIR'] = str(cache / 'matplotlib')
         env['XDG_CACHE_HOME'] = str(cache)
         self.process = subprocess.Popen(
             [str(python), '-u', str(base / 'recognition_worker.py'), '--source', source,
-             '--camera-index', str(camera_index), '--daemon-port', str(daemon_port), '--threshold', str(threshold), '--host', host, '--connection-mode', connection_mode],
+             '--camera-index', str(camera_index), '--daemon-port', str(daemon_port), '--threshold', str(threshold), '--host', host, '--connection-mode', connection_mode, '--recognizer', recognizer],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log, text=True, env=env)
         def receive():
             for line in self.process.stdout:
@@ -212,6 +221,10 @@ class IsolatedCamera:
                     import base64
                     self.preview = base64.b64decode(data['preview'])
                     self.preview_time = time.monotonic()
+                    continue
+                if 'observation' in data:
+                    self.observation = data['observation']
+                    self.observation_time = time.monotonic()
                     continue
                 if 'progress' in data:
                     self.status = data['progress']
@@ -248,8 +261,10 @@ class IsolatedCamera:
             raise RecognitionUnavailable('Recognition timed out. Restart the app to reconnect.')
         if 'error' in result: raise RecognitionUnavailable(result['error'])
         self.confidence = result['confidence']
-        self.status = (f"Camera read {result['letter']} ({self.confidence:.0%})." if result['letter']
-                       else 'Uncertain: show the same right-hand sign again. No letter added.')
+        self.latency_ms = result.get('latency_ms')
+        score = f' ({self.confidence:.0%})' if self.confidence is not None else ''
+        self.status = (f"Camera read {result['letter']}{score}." if result['letter']
+                       else 'Unclear: hold the same sign steady. No letter added.')
         return result['letter'], self.confidence
 
     def wait_release(self):

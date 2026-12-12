@@ -32,7 +32,7 @@ class ImageRecognizer(StaticRecognizer):
         vision = mp.tasks.vision
         self.detector = vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(
             base_options=mp.tasks.BaseOptions(model_asset_path=str(base / 'hand_landmarker.task')),
-            running_mode=vision.RunningMode.VIDEO, num_hands=1))
+            running_mode=vision.RunningMode.VIDEO, num_hands=2))
         self.timestamp = 0
         self.last_results = SimpleNamespace(right_hand_landmarks=None)
         self._sequence = []

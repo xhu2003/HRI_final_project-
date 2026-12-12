@@ -35,7 +35,8 @@ class StaticRecognizer:
             frame = cv2.resize(frame, (round(width * scale), round(height * scale)))
         result = self.detector.detect_for_video(self.mp.Image(
             image_format=self.mp.ImageFormat.SRGB, data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)), self.timestamp)
-        self.landmarks = result.hand_landmarks[0] if result.hand_landmarks else None
+        self.hand_count = len(result.hand_landmarks)
+        self.landmarks = result.hand_landmarks[0] if len(result.hand_landmarks) == 1 else None
         self.last_results = SimpleNamespace(right_hand_landmarks=self.landmarks)
         return self.last_results
 

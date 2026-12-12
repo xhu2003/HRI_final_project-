@@ -3,6 +3,19 @@ import argparse
 import contextlib
 import json
 import sys
+import time
+
+
+def read_frame_reply(stream):
+    """SDK diagnostics may share stdout; accept only frame protocol messages."""
+    for line in stream:
+        try:
+            result = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(result, dict) and ('frame' in result or 'error' in result):
+            return result
+    raise RuntimeError('Reachy camera connection closed')
 
 
 def main():
@@ -11,6 +24,7 @@ def main():
     parser.add_argument('--camera-index', type=int, default=0)
     parser.add_argument('--daemon-port', type=int, default=8000)
     parser.add_argument('--threshold', type=float, default=0.75)
+    parser.add_argument('--recognizer', choices=['local', 'openai'], default='local')
     parser.add_argument('--host', default='127.0.0.1')
     parser.add_argument('--connection-mode', choices=['localhost_only','network'], default='localhost_only')
     args = parser.parse_args()
@@ -43,7 +57,10 @@ def main():
             import google.protobuf
             print("protobuf", google.protobuf.__version__, google.protobuf.__file__, file=sys.stderr)
             from recognition import SignspellAdapter
-            from image_recognizer import ImageRecognizer
+            if args.recognizer == 'openai':
+                from vlm_recognizer import VLMRecognizer as ImageRecognizer
+            else:
+                from image_recognizer import ImageRecognizer
             if args.source == 'reachy':
                 import base64
                 from pathlib import Path
@@ -53,19 +70,28 @@ def main():
                 class FrameClient:
                     def __init__(self):
                         self.media = self
+                        # Recognition stays isolated; only the SDK child gets its
+                        # own GStreamer bindings and robot-environment packages.
+                        import os
+                        media_env = os.environ.copy()
+                        # The GStreamer .pth hook rebuilds these paths for the SDK
+                        # child. Inheriting the parent's values can hide GI typelibs.
+                        for key in ('GIO_EXTRA_MODULES', 'GI_TYPELIB_PATH',
+                                    'GST_PLUGIN_PATH_1_0', 'GST_PLUGIN_SCANNER_1_0',
+                                    'GST_PLUGIN_SCANNER', 'GST_PLUGIN_SYSTEM_PATH_1_0',
+                                    'GST_REGISTRY_1_0', 'GST_REGISTRY',
+                                    'GST_PYTHONPATH_1_0', 'PYGI_DLL_DIRS',
+                                    'XDG_CONFIG_DIRS', 'XDG_DATA_DIRS'):
+                            media_env.pop(key, None)
+                        site = base / '.venv312/lib/python3.12/site-packages'
+                        media_env['PYTHONPATH'] = os.pathsep.join(str(path) for path in
+                            (site, site / 'gstreamer_python/lib/python3.12/site-packages') if path.exists())
                         self.child = subprocess.Popen([str(base / '.venv312/bin/python'),
                             str(base / 'reachy_frame_worker.py'), str(args.daemon_port), args.host, args.connection_mode],
-                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=sys.stderr, text=True)
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=sys.stderr, text=True, env=media_env)
                     def get_frame(self):
                         self.child.stdin.write('frame\n'); self.child.stdin.flush()
-                        # Native GStreamer code can write to stdout directly,
-                        # bypassing redirect_stdout; skip lines that are not JSON.
-                        while True:
-                            line = self.child.stdout.readline()
-                            if not line: raise RuntimeError('Reachy camera connection closed')
-                            if line.lstrip().startswith('{'): break
-                            print(f'[frame worker stdout] {line.rstrip()}', file=sys.stderr)
-                        result = json.loads(line)
+                        result = read_frame_reply(self.child.stdout)
                         if 'error' in result: raise RuntimeError(result['error'])
                         return cv2.imdecode(np.frombuffer(base64.b64decode(result['frame']), np.uint8), cv2.IMREAD_COLOR)
                     def close(self):
@@ -79,6 +105,8 @@ def main():
             camera = SignspellAdapter(args.source, robot, args.camera_index, args.threshold, recognizer_factory=ImageRecognizer)
         camera.preview_callback = lambda data: reply({'preview': data})
         camera.progress_callback = lambda message: reply({'progress': message})
+        camera.guidance_callback = lambda issue: reply({'observation': issue})
+        camera.recognizer.guidance_callback = camera.guidance_callback
         camera.start_stream()
         camera.read_frame()
         reply({'ready': True, 'source': args.source})
@@ -89,12 +117,17 @@ def main():
             for line in sys.stdin: requests.put(line)
             requests.put(None)
         threading.Thread(target=receive_requests, daemon=True).start()
+        last_inspection = 0
         while True:
             try:
                 try: line = requests.get(timeout=0.15)
                 except queue.Empty:
                     try:
-                        with contextlib.redirect_stdout(sys.stderr): camera.read_frame()
+                        with contextlib.redirect_stdout(sys.stderr):
+                            frame = camera.read_frame()
+                            if hasattr(camera.recognizer,'idle_observation') and time.monotonic()-last_inspection > .4:
+                                camera.recognizer.idle_observation(frame)
+                                last_inspection = time.monotonic()
                     except Exception as exc:
                         reply({'error': str(exc)})
                         break
@@ -107,7 +140,8 @@ def main():
                     continue
                 with contextlib.redirect_stdout(sys.stderr):
                     letter, confidence = camera.capture_letter(request.get('hold_seconds', 2))
-                reply({'letter': letter, 'confidence': confidence})
+                reply({'letter': letter, 'confidence': confidence,
+                       'latency_ms': getattr(camera.recognizer, 'inference_ms', None)})
             except Exception as exc:
                 reply({'error': str(exc)})
     except Exception as exc:

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reachy · Operator</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@200;300;400;500&display=swap"><link rel="stylesheet" href="/ui.css"><script defer src="/lettering.js"></script><script defer src="/ui.js"></script></head>
+<body data-view="operator">
+<header><div class="header-left"><nav class="view-switch" aria-label="Screen view"><a href="/" aria-current="page">Operator</a><a href="/student">Student</a></nav><div id="connection" role="status">Connecting…</div></div><div class="clock" id="timer" aria-label="Time remaining">5:00</div><div class="session-actions"><a class="separate-screen" href="/student" target="_blank" rel="noopener">Open student screen ↗</a><button data-action="draw" id="start-team">Start session</button><button class="secondary" data-action="end_team" id="end-team" hidden>End session</button><button data-action="reset_match" id="new-session" hidden>New 5-minute session</button></div></header>
+<div id="error" role="alert" hidden></div>
+<main class="operator-layout">
+<section class="workspace">
+<section class="panel word-panel" aria-label="Current word">
+<h1 id="word" class="idle">Ready to begin</h1>
+
+<div class="sign-guide" id="sign-guide" aria-label="Handshapes for this word" hidden></div>
+<p id="feedback" role="status">Open the student screen or start here</p>
+
+</section>
+<section class="panel" id="review-controls" hidden><h2 id="review-title">Check this sign</h2><p id="proposal"></p><div class="button-row"><button data-action="override_correct" id="review-correct">Student was correct</button><button class="secondary" data-action="confirm_incorrect" id="review-incorrect">Confirmed incorrect — teach this sign</button><button class="secondary" data-action="rescan">Read again</button><button data-action="accept_letter" id="review-accept" hidden>Confirm reading</button></div></section>
+<section class="panel" id="wand-controls" hidden><h2>Wand moment</h2><p>When the student points at the tree, start the celebration.</p><button data-action="cast_spell" id="cast-spell">Wand pointed — cast spell</button></section>
+
+
+
+<section class="panel" id="correction-controls"><div class="section-head"><h2>Manual override</h2><button class="secondary" data-action="undo" id="undo">Undo last letter</button></div><div class="button-row override-actions"><button data-action="override_correct" id="override-correct" title="Use after you verify that the current sign is correct">Mark sign correct</button></div><form id="correction-form"><label>Actual letter<input id="actual-letter" name="letter" maxlength="1" pattern="[A-Za-z]" autocomplete="off" required placeholder="A–Z"></label><label>Correct<select id="correction-mode"><option value="letter">Current sign</option><option value="replace">Last accepted letter</option></select></label><button type="submit">Save correction</button></form></section>
+</section>
+<aside>
+<section class="panel camera-panel"><div class="section-head"><h2>Reachy’s camera</h2><button class="secondary" data-action="reconnect" id="reconnect" hidden>Reconnect</button></div><div class="camera-wrap"><img id="live-camera" alt="Live signing camera"><div class="hand-guide"></div></div><p id="preview-state">Connecting…</p></section>
+
+<section class="panel detector" aria-label="Latest reading"><div class="recognition-row"><div class="detection" id="detected" aria-label="Detected letter">—</div><div class="recognition-copy"><h2 id="phase">Ready</h2><p id="detection-detail">No reading yet</p></div></div></section>
+<section class="panel intervention-panel"><h2>Reading &amp; feedback</h2><div class="intervention-actions"><button class="secondary" data-action="toggle_auto" id="pause">Pause reading</button><button class="secondary" data-action="toggle_review" id="review-toggle">Require confirmation</button><button class="secondary" data-action="toggle_feedback" id="feedback-toggle">Pause spoken feedback</button></div></section><details class="panel settings-panel"><summary>Settings</summary><div class="settings-content"><p id="mode-description"></p><dl><dt>Connection</dt><dd id="deployment"></dd><dt>Camera</dt><dd id="source"></dd><dt>Audio</dt><dd id="audio"></dd><dt>Model</dt><dd id="model-detail"></dd></dl><p class="fine" id="camera-status"></p><p class="fine" id="coach-status"></p><p class="fine">Five minutes per session. Results go on your whiteboard.</p></div></details>
+</aside></main></body></html>

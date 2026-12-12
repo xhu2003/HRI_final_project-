@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lost Magic · Reachy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400&display=swap">
+<link rel="stylesheet" href="/student.css"><script defer src="/lettering.js"></script><script defer src="/charms.js"></script><script defer src="/ui.js"></script></head>
+<body data-view="student">
+<header><a class="pill" href="/">Operator</a><div class="timer" id="student-timer" aria-label="Time remaining">5:00</div><button class="pill" id="sound-toggle" aria-pressed="false">Sound off</button></header>
+<div id="connection" role="status">Connecting…</div><div id="error" role="alert" hidden></div>
+<main class="student-stage" data-mode="ready">
+<h1 id="student-title" hidden></h1>
+<div id="reveal" hidden><div id="spell-word"></div></div>
+<div id="hero" hidden></div>
+<p class="student-caption" id="caption" aria-live="polite">I’m Pip, a wizard with scrambled magic. Will you help me restore it?</p>
+<button class="pill begin" id="draw" hidden>Begin</button>
+<p class="student-instruction" id="student-instruction"></p>
+</main>
+<footer><ol class="charms" id="charms" aria-label="Nine charms, one for each word"></ol><p class="credit">Pip’s voice is AI-generated</p></footer>
+</body></html>
