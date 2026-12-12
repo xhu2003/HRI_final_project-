@@ -66,3 +66,8 @@ Record wrong proposals, approximate recognition delays, and manual corrections. 
 | Port already busy | Stop the previous app with Ctrl+C, or add `--port 8766` and open that port |
 
 **Current model:** [SigLIP alphabet image classifier](https://huggingface.co/prithivMLmods/Alphabet-Sign-Language-Detection), with hand cropping and operator confirmation. Edit activity settings in [`config.json`](reachy_asl_wizard/config.json). Physical robot camera/audio and participant recognition accuracy still require on-site verification. [Official Reachy troubleshooting](https://github.com/pollen-robotics/reachy_mini/blob/main/docs/source/troubleshooting.md).
+
+## Assests
+* `Spell Cards.ai` is an Adobe Illustrator file for the letter cards that were laser cut and glued for the game. This file was designed by our team from scratch. The images of sign language was [licensed from Adobe Stock](https://stock.adobe.com/images/hand-sign-language-alphabet-collection-vector-line-illustration/242658839). We used font [Antiquarian Scribe from Adobe Fonts](https://fonts.adobe.com/fonts/antiquarian-scribe).
+* `Word Cards.ai` is an Adobe Illustrator file for the word cards that were laser cut as a backup, in case the UI failed. We used font [Antiquarian Scribe from Adobe Fonts](https://fonts.adobe.com/fonts/antiquarian-scribe).
+* `Wands.3mf` is a printable 3mf file [downloaded from MakerWorld](https://makerworld.com/en/models/1943685-harry-potter-wand-easy-to-print?from=search) and modified slightly. We sanded and painted the wands after printing.
