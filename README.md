@@ -231,3 +231,6 @@ The wireless settings use OpenAI vision. `--recognizer local` selects a local cl
 * `Wands.3mf` is a printable 3mf file [downloaded from MakerWorld](https://makerworld.com/en/models/1943685-harry-potter-wand-easy-to-print?from=search) and modified slightly. We sanded and painted the wands after printing.
 * `reachyFinal.3mf` is the editable witch shell and hat for Reachy. Its inner shape comes from Pollen Robotics’ Reachy Mini skin ([CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)).
 * `front10.gcode.3mf`, `back11.gcode.3mf` and `hat11.gcode.3mf` are the print-ready front, back and hat.
+
+## Data
+Survey results are available in aggregate on [Google Drive]([https://docs.google.com/spreadsheets/d/1_HnMEEEbQGG7ZqwwbxRpiE44YG0h7M6X7ZSlwANvnDo/edit?gid=590920831#gid=590920831](https://docs.google.com/spreadsheets/d/1_HnMEEEbQGG7ZqwwbxRpiE44YG0h7M6X7ZSlwANvnDo/edit?usp=sharing)) (Cornell login required).
